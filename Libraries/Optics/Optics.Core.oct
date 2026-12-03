@@ -78,7 +78,7 @@ fn ThinLensImage(focalLength: Float<m>, objectDistance: Float<m>) -> OpticalImag
         return error("thin lens requires non-zero focal length, positive object distance, and object not at focus")
     }
     let imageDistance = focalLength * objectDistance / (objectDistance - focalLength)
-    let magnification = 0.0 - imageDistance / objectDistance
+    let magnification = -imageDistance / objectDistance
     return OpticalImage {
         Distance: imageDistance
         Magnification: magnification

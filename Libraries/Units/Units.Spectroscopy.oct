@@ -70,7 +70,7 @@ fn TransmittanceToAbsorbance(t: Transmittance) -> Absorbance ! Error {
     if t.Value <= 0.0 or t.Value > 1.0 {
         return error("transmittance must be in range (0, 1]")
     }
-    return Absorbance { Value: 0.0 - Log10(t.Value) }
+    return Absorbance { Value: -Log10(t.Value) }
 }
 
 /// Convert absorbance to transmittance: T = 10^(-A).
@@ -78,7 +78,7 @@ fn AbsorbanceToTransmittance(a: Absorbance) -> Transmittance ! Error {
     if a.Value < 0.0 {
         return error("absorbance must be non-negative")
     }
-    return Transmittance { Value: Pow(10.0, 0.0 - a.Value) }
+    return Transmittance { Value: Pow(10.0, -a.Value) }
 }
 
 // ============================================================

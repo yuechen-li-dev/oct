@@ -9,7 +9,7 @@ fn linearModel(params: Float[], x: Float) -> Float {
 // Exponential decay: y = A * exp(-k * x)
 // params[0] = A, params[1] = k
 fn expDecayModel(params: Float[], x: Float) -> Float {
-    return params[0] * Exp(0.0 - params[1] * x)
+    return params[0] * Exp(-params[1] * x)
 }
 
 // Quadratic: y = a * x² + b

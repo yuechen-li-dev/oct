@@ -163,9 +163,9 @@ flow ScalarDecayThreeStepFlow() -> Int {
 fn ScalarDecayThreeStepTrace(initialState: Float, decay: Float, dt: Float) -> SimulationTrace ! Error {
     let ok = ValidateFixedStepSetup(dt, 3)?
 
-    let x1 = initialState + dt * (0.0 - decay * initialState)
-    let x2 = x1 + dt * (0.0 - decay * x1)
-    let x3 = x2 + dt * (0.0 - decay * x2)
+    let x1 = initialState + dt * (-decay * initialState)
+    let x2 = x1 + dt * (-decay * x1)
+    let x3 = x2 + dt * (-decay * x2)
 
     let start = InitializeTrace(0.0, initialState, initialState)
     let after1 = AppendStep(start, SimulationStepResult { Time: dt State: x1 Output: x1 })?

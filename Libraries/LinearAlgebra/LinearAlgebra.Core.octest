@@ -107,11 +107,11 @@ fn ConstructorsBuildExpectedMatrices() -> Void {
 
 [Fact]
 fn MatScalarMulScalesEachElement() -> Void {
-    let A = [1.0, 0.0 - 2.0, 3.5, 0.5]
+    let A = [1.0, -2.0, 3.5, 0.5]
     let scaled = MatScalarMul(A, 2, 2, 2.0)!
 
     Assert.Near(2.0, scaled[0], 0.000001, "scaled 0")
-    Assert.Near(0.0 - 4.0, scaled[1], 0.000001, "scaled 1")
+    Assert.Near(-4.0, scaled[1], 0.000001, "scaled 1")
     Assert.Near(7.0, scaled[2], 0.000001, "scaled 2")
     Assert.Near(1.0, scaled[3], 0.000001, "scaled 3")
 }
@@ -163,7 +163,7 @@ fn ComposablePipelineUsesTransposeMatMulAndNorm() -> Void {
 [Fact]
 fn ComposableIdentityMatVecAndDotPipeline() -> Void {
     let I = Identity(3)!
-    let x = [2.0, 0.0 - 1.0, 4.0]
+    let x = [2.0, -1.0, 4.0]
     let y = MatVecMul(I, 3, 3, x)!
     let score = Dot(y, x)!
 
@@ -175,10 +175,10 @@ fn DeterminantCoversCoreCasesAndSquareValidation() -> Void {
     Assert.Near(7.0, Determinant([7.0], 1, 1)!, 0.000001, "det 1x1")
 
     let det2 = Determinant([1.0, 2.0, 3.0, 4.0], 2, 2)!
-    Assert.Near(0.0 - 2.0, det2, 0.000001, "det 2x2")
+    Assert.Near(-2.0, det2, 0.000001, "det 2x2")
 
-    let det3 = Determinant([6.0, 1.0, 1.0, 4.0, 0.0 - 2.0, 5.0, 2.0, 8.0, 7.0], 3, 3)!
-    Assert.Near(0.0 - 306.0, det3, 0.000001, "det 3x3")
+    let det3 = Determinant([6.0, 1.0, 1.0, 4.0, -2.0, 5.0, 2.0, 8.0, 7.0], 3, 3)!
+    Assert.Near(-306.0, det3, 0.000001, "det 3x3")
 
     Assert.Error(Determinant([1.0, 2.0, 3.0, 4.0, 5.0, 6.0], 2, 3), "determinant should reject non-square matrices")
 }
@@ -187,11 +187,11 @@ fn DeterminantCoversCoreCasesAndSquareValidation() -> Void {
 fn SolveLinearSystemCovers2x2And3x3Cases() -> Void {
     let x2 = SolveLinearSystem([2.0, 1.0, 5.0, 7.0], 2, 2, [11.0, 13.0])!
     Assert.Near(64.0 / 9.0, x2[0], 0.000001, "solve 2x2 x0")
-    Assert.Near(0.0 - 29.0 / 9.0, x2[1], 0.000001, "solve 2x2 x1")
+    Assert.Near(-29.0 / 9.0, x2[1], 0.000001, "solve 2x2 x1")
 
-    let x3 = SolveLinearSystem([3.0, 2.0, 0.0, 1.0, 0.0 - 1.0, 0.0, 0.0, 5.0, 1.0], 3, 3, [2.0, 4.0, 0.0 - 1.0])!
+    let x3 = SolveLinearSystem([3.0, 2.0, 0.0, 1.0, -1.0, 0.0, 0.0, 5.0, 1.0], 3, 3, [2.0, 4.0, -1.0])!
     Assert.Near(2.0, x3[0], 0.000001, "solve 3x3 x0")
-    Assert.Near(0.0 - 2.0, x3[1], 0.000001, "solve 3x3 x1")
+    Assert.Near(-2.0, x3[1], 0.000001, "solve 3x3 x1")
     Assert.Near(9.0, x3[2], 0.000001, "solve 3x3 x2")
 }
 
@@ -206,8 +206,8 @@ fn SolveLinearSystemRejectsSingularAndShapeMismatch() -> Void {
 fn InverseCoversExplicitAndIdentityCompositionCases() -> Void {
     let inv2 = Inverse([4.0, 7.0, 2.0, 6.0], 2, 2)!
     Assert.Near(0.6, inv2[0], 0.000001, "inverse 2x2 c00")
-    Assert.Near(0.0 - 0.7, inv2[1], 0.000001, "inverse 2x2 c01")
-    Assert.Near(0.0 - 0.2, inv2[2], 0.000001, "inverse 2x2 c10")
+    Assert.Near(-0.7, inv2[1], 0.000001, "inverse 2x2 c01")
+    Assert.Near(-0.2, inv2[2], 0.000001, "inverse 2x2 c10")
     Assert.Near(0.4, inv2[3], 0.000001, "inverse 2x2 c11")
 
     let A = [3.0, 1.0, 2.0, 1.0, 4.0, 0.0, 2.0, 0.0, 5.0]
@@ -229,7 +229,7 @@ fn InverseRejectsSingularAndNonSquare() -> Void {
 
 [Fact]
 fn SolveAndMatVecMulComposeToReproduceRhs() -> Void {
-    let A = [4.0, 1.0, 2.0, 0.0, 3.0, 0.0 - 1.0, 1.0, 0.0, 2.0]
+    let A = [4.0, 1.0, 2.0, 0.0, 3.0, -1.0, 1.0, 0.0, 2.0]
     let b = [7.0, 2.0, 3.0]
     let x = SolveLinearSystem(A, 3, 3, b)!
     let y = MatVecMul(A, 3, 3, x)!
@@ -259,7 +259,7 @@ fn LUDecomposeCovers2x2And3x3Matrices() -> Void {
     Assert.Equal(4, Len(f2.U), "2x2 U cell count")
     Assert.Equal(2, Len(f2.Permutation), "2x2 permutation size")
 
-    let f3 = LUDecompose([2.0, 1.0, 1.0, 4.0, 0.0 - 6.0, 0.0, 0.0 - 2.0, 7.0, 2.0], 3, 3)!
+    let f3 = LUDecompose([2.0, 1.0, 1.0, 4.0, -6.0, 0.0, -2.0, 7.0, 2.0], 3, 3)!
     Assert.Equal(3, f3.Rows, "3x3 rows")
     Assert.Equal(3, f3.Cols, "3x3 cols")
     Assert.Equal(9, Len(f3.L), "3x3 L cell count")
@@ -285,7 +285,7 @@ fn LUSolveCoversKnownSystemMismatchAndSolveComposability() -> Void {
     let factorization = LUDecompose(A, 2, 2)!
     let x = LUSolve(factorization, [11.0, 13.0])!
     Assert.Near(64.0 / 9.0, x[0], 0.000001, "lu solve 2x2 x0")
-    Assert.Near(0.0 - 29.0 / 9.0, x[1], 0.000001, "lu solve 2x2 x1")
+    Assert.Near(-29.0 / 9.0, x[1], 0.000001, "lu solve 2x2 x1")
 
     Assert.Error(LUSolve(factorization, [11.0]), "lu solve should reject RHS length mismatch")
 
@@ -296,7 +296,7 @@ fn LUSolveCoversKnownSystemMismatchAndSolveComposability() -> Void {
 
 [Fact]
 fn LUDeterminantMatchesDeterminantAndHandlesSwapSign() -> Void {
-    let A = [6.0, 1.0, 1.0, 4.0, 0.0 - 2.0, 5.0, 2.0, 8.0, 7.0]
+    let A = [6.0, 1.0, 1.0, 4.0, -2.0, 5.0, 2.0, 8.0, 7.0]
     let f = LUDecompose(A, 3, 3)!
     let luDet = LUDeterminant(f)!
     let det = Determinant(A, 3, 3)!
@@ -304,7 +304,7 @@ fn LUDeterminantMatchesDeterminantAndHandlesSwapSign() -> Void {
 
     let pivoted = LUDecompose([0.0, 2.0, 1.0, 3.0], 2, 2)!
     let pivotedDet = LUDeterminant(pivoted)!
-    Assert.Near(0.0 - 2.0, pivotedDet, 0.000001, "lu determinant should account for odd row swap parity")
+    Assert.Near(-2.0, pivotedDet, 0.000001, "lu determinant should account for odd row swap parity")
 }
 
 [Fact]
@@ -344,7 +344,7 @@ fn LUFactorizationStructureAndPermutationAreSane() -> Void {
 
 [Fact]
 fn LUWorkflowComposeWithLUSolveAndMatVecMul() -> Void {
-    let A = [4.0, 1.0, 2.0, 0.0, 3.0, 0.0 - 1.0, 1.0, 0.0, 2.0]
+    let A = [4.0, 1.0, 2.0, 0.0, 3.0, -1.0, 1.0, 0.0, 2.0]
     let b = [7.0, 2.0, 3.0]
     let factorization = LUDecompose(A, 3, 3)!
     let x = LUSolve(factorization, b)!

@@ -19,7 +19,7 @@ fn IntegrateTrapezoidal(f: fn(Float) -> Float, a: Float, b: Float, n: Int) -> Fl
     if a < b {
         return Numerics.Trapezoid(f, a, b, n)?
     }
-    return 0.0 - Numerics.Trapezoid(f, b, a, n)?
+    return -Numerics.Trapezoid(f, b, a, n)?
 }
 
 /// Compatibility wrapper for Numerics.Simpson that preserves zero-width and reversed intervals.
@@ -33,7 +33,7 @@ fn IntegrateSimpson(f: fn(Float) -> Float, a: Float, b: Float, n: Int) -> Float 
     if a < b {
         return Numerics.Simpson(f, a, b, n)?
     }
-    return 0.0 - Numerics.Simpson(f, b, a, n)?
+    return -Numerics.Simpson(f, b, a, n)?
 }
 
 fn ValidateDerivativeStep(h: Float) -> Bool ! Error {

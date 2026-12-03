@@ -6,7 +6,7 @@ fn SampleSParameters2Port() -> SParameters2Port {
         S11: [Complex(0.1, 0.2), Complex(0.2, 0.4), Complex(0.3, 0.6)]
         S21: [Complex(0.8, 0.1), Complex(0.6, 0.3), Complex(0.4, 0.5)]
         S12: [Complex(0.05, 0.01), Complex(0.04, 0.02), Complex(0.03, 0.03)]
-        S22: [Complex(0.2, 0.0 - 0.1), Complex(0.1, 0.0), Complex(0.0 - 0.1, 0.1)]
+        S22: [Complex(0.2, -0.1), Complex(0.1, 0.0), Complex(-0.1, 0.1)]
     }
 }
 

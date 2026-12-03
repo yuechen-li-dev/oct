@@ -19,7 +19,7 @@ fn UnaryOfAffinePairEvaluatesSinOfSum() -> Void {
 [Fact]
 fn RationalOfUnaryAffinePairMatchesReferenceShape() -> Void {
     // sin(y + 0.5*z) / (1 + (x - z)^2) at x=1, y=2, z=3
-    let f = RationalOfUnaryAffinePair(UnaryFn.Sin, 1, 2, 0.5, 0, 2, 0.0 - 1.0)
+    let f = RationalOfUnaryAffinePair(UnaryFn.Sin, 1, 2, 0.5, 0, 2, -1.0)
     let v = EvalFeature(f, 1.0, 2.0, 3.0)
     let numerator = Sin(2.0 + 0.5 * 3.0)
     let denomArg = 1.0 - 3.0
@@ -33,7 +33,7 @@ fn RationalAffineDenominatorNeverBelowOne() -> Void {
     // Sweep a range of inputs; denominator (and hence the whole
     // feature) should never blow up or divide by anything near zero.
     let f = RationalOfUnaryAffinePair(UnaryFn.Cos, 0, 1, 1.0, 2, 0, 0.5)
-    var i = 0 - 20
+    var i = -20
     while i <= 20 {
         let x = Float(i) * 0.5
         let v = EvalFeature(f, x, x, x)

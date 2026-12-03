@@ -142,5 +142,5 @@ fn InvalidRicianInputsReturnSentinelShape() -> Void {
     let mismatchedFading = ApplyRicianFadingSeries([1.0kg*m^2/s^3, 2.0kg*m^2/s^3], 1.0, [0.0], [0.0])
     Assert.Equal(1, Len(mismatchedFading), "mismatched rician fading input returns sentinel shape")
 
-    Assert.Near(0.0, RicianPowerGainFromComponents(0.0 - 1.0, 1.0, 0.0), 0.000001, "negative K-factor is invalid")
+    Assert.Near(0.0, RicianPowerGainFromComponents(-1.0, 1.0, 0.0), 0.000001, "negative K-factor is invalid")
 }

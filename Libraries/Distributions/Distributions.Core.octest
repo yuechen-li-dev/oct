@@ -27,12 +27,12 @@ fn NormalCdfCenterMonotonicAndTailSanity() -> Void {
     let center = NormalCdf(0.0, 0.0, 1.0)
     Assert.Near(0.5, center, 0.000001, "normal cdf at mean should be 0.5")
 
-    let low = NormalCdf(0.0 - 1.0, 0.0, 1.0)
+    let low = NormalCdf(-1.0, 0.0, 1.0)
     let high = NormalCdf(1.0, 0.0, 1.0)
     Assert.True(low < center, "normal cdf should be monotonic (left < center)")
     Assert.True(center < high, "normal cdf should be monotonic (center < right)")
 
-    let farLeft = NormalCdf(0.0 - 6.0, 0.0, 1.0)
+    let farLeft = NormalCdf(-6.0, 0.0, 1.0)
     let farRight = NormalCdf(6.0, 0.0, 1.0)
     Assert.True(farLeft < 0.000001, "left tail should be near zero")
     Assert.True(farRight > 0.999999, "right tail should be near one")
@@ -64,12 +64,12 @@ fn UniformCdfCoversDomainAndInvalidRange() -> Void {
 [Fact]
 fn ExponentialFunctionsHandleSupportAndInvalidLambda() -> Void {
     Assert.Near(2.0, ExponentialPdf(0.0, 2.0), 0.000001, "exponential pdf at x=0")
-    Assert.Near(2.0 * Exp(0.0 - 2.0), ExponentialPdf(1.0, 2.0), 0.000001, "exponential pdf for x>0")
-    Assert.Near(0.0, ExponentialPdf(0.0 - 0.1, 2.0), 0.000001, "exponential pdf for x<0 should be zero")
+    Assert.Near(2.0 * Exp(-2.0), ExponentialPdf(1.0, 2.0), 0.000001, "exponential pdf for x>0")
+    Assert.Near(0.0, ExponentialPdf(-0.1, 2.0), 0.000001, "exponential pdf for x<0 should be zero")
 
-    Assert.Near(0.0, ExponentialCdf(0.0 - 0.1, 2.0), 0.000001, "exponential cdf for x<0 should be zero")
+    Assert.Near(0.0, ExponentialCdf(-0.1, 2.0), 0.000001, "exponential cdf for x<0 should be zero")
     Assert.Near(0.0, ExponentialCdf(0.0, 2.0), 0.000001, "exponential cdf at x=0")
-    Assert.Near(1.0 - Exp(0.0 - 2.0), ExponentialCdf(1.0, 2.0), 0.000001, "exponential cdf for x>0")
+    Assert.Near(1.0 - Exp(-2.0), ExponentialCdf(1.0, 2.0), 0.000001, "exponential cdf for x>0")
 }
 
 [Fact]
