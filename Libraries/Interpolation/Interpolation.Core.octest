@@ -14,13 +14,13 @@ fn LerpHandlesBoundariesAndMidpoint() -> Void {
 [Fact]
 fn LerpExtrapolatesBeyondRange() -> Void {
     Assert.Near(25.0, Lerp(10.0, 20.0, 1.5), 0.000001, "t=1.5 extrapolates beyond b")
-    Assert.Near(5.0, Lerp(10.0, 20.0, (0.0 - 0.5)), 0.000001, "t=-0.5 extrapolates before a")
+    Assert.Near(5.0, Lerp(10.0, 20.0, -0.5), 0.000001, "t=-0.5 extrapolates before a")
 }
 
 [Fact]
 fn LerpClampedNeverExtrapolates() -> Void {
     Assert.Near(20.0, LerpClamped(10.0, 20.0, 1.5), 0.000001, "t>1 clamped to b")
-    Assert.Near(10.0, LerpClamped(10.0, 20.0, (0.0 - 0.5)), 0.000001, "t<0 clamped to a")
+    Assert.Near(10.0, LerpClamped(10.0, 20.0, -0.5), 0.000001, "t<0 clamped to a")
     Assert.Near(15.0, LerpClamped(10.0, 20.0, 0.5), 0.000001, "t in range unchanged")
 }
 
@@ -87,7 +87,7 @@ fn PiecewiseLinearSupportsInteriorAndKnotQueries() -> Void {
 fn PiecewiseLinearRejectsOutOfRangeAndInvalidInputs() -> Void {
     let xs = [0.0, 1.0, 2.0]
     let ys = [0.0, 10.0, 20.0]
-    Assert.Error(PiecewiseLinear(xs, ys, (0.0 - 0.1)), "below range must fail")
+    Assert.Error(PiecewiseLinear(xs, ys, -0.1), "below range must fail")
     Assert.Error(PiecewiseLinear(xs, ys, 2.1), "above range must fail")
     Assert.Error(PiecewiseLinear([0.0, 1.0], [0.0], 0.5), "mismatched lengths must fail")
     Assert.Error(PiecewiseLinear([0.0, 2.0, 1.0], [0.0, 1.0, 2.0], 1.5), "unsorted xs must fail")
@@ -109,7 +109,7 @@ fn PiecewiseLinearExtrapolatedExtendsFirstAndLastSegment() -> Void {
     // Extrapolating to x=-1 should give -10, x=3 should give 30.
     let xs = [0.0, 1.0, 2.0]
     let ys = [0.0, 10.0, 20.0]
-    Assert.Near((0.0 - 10.0), PiecewiseLinearExtrapolated(xs, ys, (0.0 - 1.0))!, 0.000001, "extrapolate below")
+    Assert.Near(-10.0, PiecewiseLinearExtrapolated(xs, ys, -1.0)!, 0.000001, "extrapolate below")
     Assert.Near(30.0, PiecewiseLinearExtrapolated(xs, ys, 3.0)!, 0.000001, "extrapolate above")
     Assert.Near(15.0, PiecewiseLinearExtrapolated(xs, ys, 1.5)!, 0.000001, "in-range unchanged")
 }
@@ -121,7 +121,7 @@ fn PiecewiseLinearExtrapolatedWithNonUniformSlopes() -> Void {
     // x=4 extrapolates with slope 3: expected 11.
     let xs = [0.0, 1.0, 3.0]
     let ys = [0.0, 2.0, 8.0]
-    Assert.Near((0.0 - 1.0), PiecewiseLinearExtrapolated(xs, ys, (0.0 - 0.5))!, 0.000001, "first slope extrapolation")
+    Assert.Near(-1.0, PiecewiseLinearExtrapolated(xs, ys, -0.5)!, 0.000001, "first slope extrapolation")
     Assert.Near(11.0, PiecewiseLinearExtrapolated(xs, ys, 4.0)!, 0.000001, "last slope extrapolation")
 }
 
@@ -180,14 +180,14 @@ fn CubicSplineOnTwoPointsDegeneratesToLinear() -> Void {
 [Fact]
 fn CubicSplineRejectsOutOfRange() -> Void {
     let sp = BuildCubicSpline([0.0, 1.0, 2.0], [0.0, 1.0, 0.0])!
-    Assert.Error(EvalCubicSpline(sp, (0.0 - 0.1)), "below range must fail")
+    Assert.Error(EvalCubicSpline(sp, -0.1), "below range must fail")
     Assert.Error(EvalCubicSpline(sp, 2.1), "above range must fail")
 }
 
 [Fact]
 fn CubicSplineClampedReturnsEndValues() -> Void {
     let sp = BuildCubicSpline([0.0, 1.0, 2.0], [5.0, 3.0, 7.0])!
-    Assert.Near(5.0, EvalCubicSplineClamped(sp, (0.0 - 1.0))!, 0.000001, "below clamped to first y")
+    Assert.Near(5.0, EvalCubicSplineClamped(sp, -1.0)!, 0.000001, "below clamped to first y")
     Assert.Near(7.0, EvalCubicSplineClamped(sp, 3.0)!, 0.000001, "above clamped to last y")
 }
 

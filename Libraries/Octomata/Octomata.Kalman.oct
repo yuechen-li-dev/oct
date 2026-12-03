@@ -155,7 +155,7 @@ fn KalmanGain(PHT: Float[], S: Float[], n: Int, p: Int) -> Float[] ! Error {
         if Abs(det) < 0.000000000001 {
             return error("kalman gain: 2x2 innovation covariance is singular")
         }
-        let sInv = [S[3] / det, (0.0 - S[1]) / det, (0.0 - S[2]) / det, S[0] / det]
+        let sInv = [S[3] / det, (-S[1]) / det, (-S[2]) / det, S[0] / det]
         return MatMulFlat(PHT, n, p, sInv, p, p)?
     }
 

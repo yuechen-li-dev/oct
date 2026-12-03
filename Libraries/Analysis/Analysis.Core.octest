@@ -293,7 +293,7 @@ fn LocalMaximaDoesNotIncludeEndpoints() -> Void {
 [Fact]
 fn ZeroCrossingsFindsSignChanges() -> Void {
     // Crosses zero between index 1->2 and 3->4
-    let ys = [1.0, 2.0, (0.0 - 1.0), (0.0 - 2.0), 1.0]
+    let ys = [1.0, 2.0, -1.0, -2.0, 1.0]
     let zc = ZeroCrossings(ys)!
     Assert.Equal(2, Len(zc), "two zero crossings")
     Assert.Equal(1, zc[0], "first crossing between index 1 and 2")
@@ -382,6 +382,6 @@ fn NormalizeAndCenterComposeDeterministically() -> Void {
     let n = Normalize(ys)! // now in [0,1]
     let c = Center(n)! // now zero-mean
     // Mean of [0, 0.25, 0.5, 0.75, 1.0] = 0.5, so centered = [-0.5,-0.25,0,0.25,0.5]
-    Assert.Near((0.0 - 0.5), c[0], 0.000001, "normalize then center: first element")
+    Assert.Near(-0.5, c[0], 0.000001, "normalize then center: first element")
     Assert.Near(0.5, c[4], 0.000001, "normalize then center: last element")
 }

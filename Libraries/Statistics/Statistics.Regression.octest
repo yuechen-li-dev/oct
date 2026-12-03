@@ -16,7 +16,7 @@ fn CovarianceOfPerfectlyAntiCorrelatedSequences() -> Void {
     let ys = [5.0, 4.0, 3.0, 2.0, 1.0]
     let cov = Covariance(xs, ys)
     let v = Variance(xs)
-    Assert.Near(0.0 - v, cov, 0.000001, "anti-correlated covariance is negative variance")
+    Assert.Near(-v, cov, 0.000001, "anti-correlated covariance is negative variance")
 }
 
 [Fact]
@@ -52,7 +52,7 @@ fn CorrelationOfPerfectNegativeRelationship() -> Void {
     let xs = [1.0, 2.0, 3.0, 4.0, 5.0]
     let ys = [10.0, 8.0, 6.0, 4.0, 2.0]
     let r = Correlation(xs, ys)!
-    Assert.Near(0.0 - 1.0, r, 0.000001, "perfect negative correlation should be -1.0")
+    Assert.Near(-1.0, r, 0.000001, "perfect negative correlation should be -1.0")
 }
 
 [Fact]
@@ -60,7 +60,7 @@ fn CorrelationIsBoundedInNegativeOneToOne() -> Void {
     let xs = [2.0, 7.0, 1.0, 9.0, 3.0, 6.0]
     let ys = [4.0, 1.0, 8.0, 2.0, 7.0, 3.0]
     let r = Correlation(xs, ys)!
-    Assert.True(r >= 0.0 - 1.0, "correlation lower bound")
+    Assert.True(r >= -1.0, "correlation lower bound")
     Assert.True(r <= 1.0, "correlation upper bound")
 }
 

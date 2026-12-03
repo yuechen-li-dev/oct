@@ -54,7 +54,7 @@ fn FluidInvalidSetupRejected() -> Void {
 
     Assert.Error(OutflowTorricelli(0.6, 0.01m^2, 9.81m/s^2, 0m - 1m), "level < 0 must fail")
 
-    Assert.Error(OutflowTorricelli(0.0 - 0.1, 0.01m^2, 9.81m/s^2, 1m), "dischargeCoefficient < 0 must fail")
+    Assert.Error(OutflowTorricelli(-0.1, 0.01m^2, 9.81m/s^2, 1m), "dischargeCoefficient < 0 must fail")
 
     Assert.Error(ResidenceTime(4m^3, 0m^3/s), "flowRate <= 0 must fail")
 }

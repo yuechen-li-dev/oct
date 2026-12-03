@@ -31,5 +31,5 @@ fn InternalForceMatchesKnownMatrixCase() -> Void {
     let force = InternalForce(stiffness, d)
 
     Assert.Near(30.0, force.X / (1kg*m/s^2), 0.0001, "internal x mismatch")
-    Assert.Near(0.0 - 10.0, force.Y / (1kg*m/s^2), 0.0001, "internal y mismatch")
+    Assert.Near(-10.0, force.Y / (1kg*m/s^2), 0.0001, "internal y mismatch")
 }
