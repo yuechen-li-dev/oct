@@ -73,5 +73,5 @@ fn EmptyAndDecreasingRangesAreInactive() -> Void {
 [Fact]
 fn RangeStepRejectsNonPositiveSteps() -> Void {
     Assert.Error(RangeStep(0, 10, 0), "zero step rejected")
-    Assert.Error(RangeStep(0, 10, 0 - 1), "negative step rejected")
+    Assert.Error(RangeStep(0, 10, -1), "negative step rejected")
 }

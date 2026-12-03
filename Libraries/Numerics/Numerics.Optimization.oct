@@ -169,8 +169,8 @@ flow BrentFlow(
             let r = (board.X - board.W) * (board.FX - board.FV)
             let q0 = (board.X - board.V) * (board.FX - board.FW)
             let p0 = (board.X - board.V) * q0 - (board.X - board.W) * r
-            let q1 = if q0 - r > 0.0 { 2.0 * (q0 - r) } else { 0.0 - 2.0 * (q0 - r) }
-            let p1 = if q0 - r > 0.0 { 0.0 - p0 } else { p0 }
+            let q1 = if q0 - r > 0.0 { 2.0 * (q0 - r) } else { -2.0 * (q0 - r) }
+            let p1 = if q0 - r > 0.0 { -p0 } else { p0 }
             let parabolicOk = Abs(p1) < Abs(0.5 * q1 * board.E)
                 and p1 > q1 * (board.Lo - board.X)
                 and p1 < q1 * (board.Hi - board.X)
@@ -188,8 +188,8 @@ flow BrentFlow(
         let r = (board.X - board.W) * (board.FX - board.FV)
         let q0 = (board.X - board.V) * (board.FX - board.FW)
         let p0 = (board.X - board.V) * q0 - (board.X - board.W) * r
-        let q1 = if q0 - r > 0.0 { 2.0 * (q0 - r) } else { 0.0 - 2.0 * (q0 - r) }
-        let p1 = if q0 - r > 0.0 { 0.0 - p0 } else { p0 }
+        let q1 = if q0 - r > 0.0 { 2.0 * (q0 - r) } else { -2.0 * (q0 - r) }
+        let p1 = if q0 - r > 0.0 { -p0 } else { p0 }
         board.E = board.D
         board.D = p1 / q1
         let raw = board.X + board.D
@@ -198,7 +198,7 @@ flow BrentFlow(
             board.D = tol1
         }
         if tooClose and board.X >= (board.Lo + board.Hi) / 2.0 {
-            board.D = 0.0 - tol1
+            board.D = -tol1
         }
         goto EvaluateU
     }

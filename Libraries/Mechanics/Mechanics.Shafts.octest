@@ -104,8 +104,8 @@ fn ShaftFatigueCompositionRespondsToKfKfsAndEnduranceModifiers() -> Void {
     let sut = 620000000.0kg/m/s^2
     let sy = 420000000.0kg/m/s^2
 
-    let ka = SurfaceFactorFromUltimateStrength(sut, 4.51, 0.0 - 0.265)
-    let kb = SizeFactorFromDiameter(diameter, 0.00762m, 0.0 - 0.107)
+    let ka = SurfaceFactorFromUltimateStrength(sut, 4.51, -0.265)
+    let kb = SizeFactorFromDiameter(diameter, 0.00762m, -0.107)
     let kc = LoadFactorBending()
     let kd = TemperatureFactorDirect(0.95)
     let ke = ReliabilityFactorFromPercent(95.0)

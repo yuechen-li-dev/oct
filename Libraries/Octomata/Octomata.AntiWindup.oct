@@ -101,7 +101,7 @@ fn Deadband(value: Float, threshold: Float) -> Float {
         Assert.True(threshold >= 0.0, "Deadband requires threshold >= 0")
     }
     if value > threshold { return value - threshold }
-    if value < (0.0 - threshold) { return value + threshold }
+    if value < (-threshold) { return value + threshold }
     return 0.0
 }
 
@@ -114,6 +114,6 @@ fn RateLimit(current: Float, target: Float, maxRatePerTick: Float) -> Float {
 
     let delta = target - current
     if delta > maxRatePerTick { return current + maxRatePerTick }
-    if delta < (0.0 - maxRatePerTick) { return current - maxRatePerTick }
+    if delta < (-maxRatePerTick) { return current - maxRatePerTick }
     return target
 }

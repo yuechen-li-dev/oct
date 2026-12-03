@@ -19,21 +19,21 @@ fn EnduranceModifierCompositionMonotonicAndUnityBehavior() -> Void {
 fn SurfaceFactorCoefficientFormMatchesHandCalculation() -> Void {
     let sut = 900000000.0kg/m/s^2
     let a = 4.51
-    let b = 0.0 - 0.265
+    let b = -0.265
 
     let expected = a * Pow(sut / 1000000kg/m/s^2, b)
     let machined = SurfaceFactorFromUltimateStrength(sut, a, b)
     Assert.Near(expected, machined, 0.000001, "surface factor should match explicit Pow form")
     Assert.Near(0.743536, machined, 0.0005, "surface factor coefficient form hand-check")
 
-    let rougher = SurfaceFactorFromUltimateStrength(sut, 57.7, 0.0 - 0.718)
+    let rougher = SurfaceFactorFromUltimateStrength(sut, 57.7, -0.718)
     Assert.True(rougher < machined, "rougher finish coefficients should produce lower surface factor")
 }
 
 [Fact]
 fn SizeFactorDecreasesAsDiameterIncreases() -> Void {
     let referenceDiameter = 0.00762m
-    let exponent = 0.0 - 0.107
+    let exponent = -0.107
 
     let small = SizeFactorFromDiameter(0.00762m, referenceDiameter, exponent)
     let medium = SizeFactorFromDiameter(0.01524m, referenceDiameter, exponent)
@@ -92,8 +92,8 @@ fn EnduranceLimitModifiersComposeWithGoodmanFatigueCheck() -> Void {
 
     let unmodifiedFos = GoodmanFactorOfSafety(alternating, mean, sePrime, sut)
 
-    let ka = SurfaceFactorFromUltimateStrength(sut, 4.51, 0.0 - 0.265)
-    let kb = SizeFactorFromDiameter(0.020m, 0.00762m, 0.0 - 0.107)
+    let ka = SurfaceFactorFromUltimateStrength(sut, 4.51, -0.265)
+    let kb = SizeFactorFromDiameter(0.020m, 0.00762m, -0.107)
     let kc = LoadFactorBending()
     let kd = TemperatureFactorDirect(0.97)
     let ke = ReliabilityFactorFromPercent(95.0)

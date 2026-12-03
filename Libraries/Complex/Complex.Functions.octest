@@ -51,11 +51,11 @@ fn PurelyImaginaryInputMatchesHandCheckableValues() -> Void {
 
 [Fact]
 fn EulerConsistencyMatchesExponentialFormulas() -> Void {
-    let z = Complex(0.4, 0.0 - 0.7)
+    let z = Complex(0.4, -0.7)
     let i = I()
 
-    let sinFromExp = (Exp(i * z) - Exp((0.0 - 1.0) * i * z)) / (2.0 * i)
-    let cosFromExp = (Exp(i * z) + Exp((0.0 - 1.0) * i * z)) / 2.0
+    let sinFromExp = (Exp(i * z) - Exp(-1.0 * i * z)) / (2.0 * i)
+    let cosFromExp = (Exp(i * z) + Exp(-1.0 * i * z)) / 2.0
 
     let sinDirect = ComplexSin(z)
     let cosDirect = ComplexCos(z)
@@ -76,7 +76,7 @@ fn ComplexTanSurfacesSingularityNearOddHalfPiOnRealAxis() -> Void {
 
 [Fact]
 fn ComplexTrigComposableWithCoreHelpers() -> Void {
-    let z = Complex(0.8, 0.0 - 0.35)
+    let z = Complex(0.8, -0.35)
     let sinz = ComplexSin(z)
     let cosz = ComplexCos(z)
     let tanz = ComplexTan(z)!

@@ -13,17 +13,17 @@ fn SumOfSquaresAgainstContext(x: Float[], context: Float[]) -> Float {
 
 [Fact]
 fn NelderMeadWithContextFindsTargetPackedInContext() -> Void ! Error {
-    let target = [3.0, 0.0 - 1.5, 2.25]
+    let target = [3.0, -1.5, 2.25]
     let result = NelderMeadWithContext(SumOfSquaresAgainstContext, target, [0.0, 0.0, 0.0], 0.0001, 0.0000001, 500)?
     Assert.True(Abs(result.Point[0] - 3.0) < 0.01, "should recover x[0] near 3.0")
-    Assert.True(Abs(result.Point[1] - (0.0 - 1.5)) < 0.01, "should recover x[1] near -1.5")
+    Assert.True(Abs(result.Point[1] - (-1.5)) < 0.01, "should recover x[1] near -1.5")
     Assert.True(Abs(result.Point[2] - 2.25) < 0.01, "should recover x[2] near 2.25")
     Assert.True(result.FMin < 0.0001, "objective should be near zero at the optimum")
 }
 
 [Fact]
 fn NelderMeadAcceptsExplicitlyCapturedScientificObjective() -> Void ! Error {
-    let target = [3.0, 0.0 - 1.5, 2.25]
+    let target = [3.0, -1.5, 2.25]
     let objective = fn(x: Float[]) -> Float with {
         target: target
     } {
@@ -40,7 +40,7 @@ fn NelderMeadAcceptsExplicitlyCapturedScientificObjective() -> Void ! Error {
 
 [Fact]
 fn CoordinateDescentWithContextRespectsActiveMask() -> Void ! Error {
-    let target = [3.0, 0.0 - 1.5, 2.25]
+    let target = [3.0, -1.5, 2.25]
     // Only coordinate 0 and 2 are active -- coordinate 1 should stay
     // pinned at its starting value regardless of the target.
     let active = [true, false, true]
@@ -52,7 +52,7 @@ fn CoordinateDescentWithContextRespectsActiveMask() -> Void ! Error {
 
 [Fact]
 fn CoordinateDescentAcceptsCapturedObjectiveDirectly() -> Void ! Error {
-    let target = [3.0, 0.0 - 1.5, 2.25]
+    let target = [3.0, -1.5, 2.25]
     let objective = fn(x: Float[]) -> Float with {
         target: target
     } {

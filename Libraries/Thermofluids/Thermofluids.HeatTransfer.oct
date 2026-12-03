@@ -120,7 +120,7 @@ fn LumpedTemperature(
     if initialTemperature < 0.0K or ambientTemperature < 0.0K or elapsed < 0.0s or timeConstant <= 0.0s {
         return error("lumped temperature requires non-negative absolute temperatures/time and tau > 0")
     }
-    return ambientTemperature + (initialTemperature - ambientTemperature) * Exp(0.0 - elapsed / timeConstant)
+    return ambientTemperature + (initialTemperature - ambientTemperature) * Exp(-elapsed / timeConstant)
 }
 
 /// Conventional lumped-capacitance applicability helper: Bi < 0.1.

@@ -290,9 +290,9 @@ fn HighpassFIR(cutoff: Float, n: Int, window: Float[]) -> Float[] ! Error {
     let lp = LowpassFIR(cutoff, n, window)?
     let center = (n - 1) / 2
 
-    var h = [0.0 - lp[0]]
+    var h = [-lp[0]]
     for i in 1..n {
-        h = Append(h, 0.0 - lp[i])
+        h = Append(h, -lp[i])
     }
     h[center] = 1.0 + h[center]
 

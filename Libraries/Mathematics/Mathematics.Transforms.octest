@@ -14,7 +14,7 @@ fn FFTRejectsInvalidLengthPolicy() -> Void {
 
 [Fact]
 fn FFTLengthOneAndLengthPreservation() -> Void {
-    let unit = [Complex(2.5, 0.0 - 1.5)]
+    let unit = [Complex(2.5, -1.5)]
     let spectrum = FastFourierTransform(unit)!
     Assert.Equal(1, Len(spectrum), "FFT must preserve length")
     NearComplexAt(unit, spectrum, 0, 0.000000001, "length-1 fft should be identity")
@@ -49,7 +49,7 @@ fn FFTConventionSignAndNormalizationAreLocked() -> Void {
     let x = [Complex(0.0, 0.0), Complex(1.0, 0.0), Complex(0.0, 0.0), Complex(0.0, 0.0)]
     let X = FastFourierTransform(x)!
 
-    let expected = [Complex(1.0, 0.0), Complex(0.0, 0.0 - 1.0), Complex(0.0 - 1.0, 0.0), Complex(0.0, 1.0)]
+    let expected = [Complex(1.0, 0.0), Complex(0.0, -1.0), Complex(-1.0, 0.0), Complex(0.0, 1.0)]
     NearComplexAt(expected, X, 0, 0.000001, "k=0")
     NearComplexAt(expected, X, 1, 0.000001, "k=1 uses negative exponential sign")
     NearComplexAt(expected, X, 2, 0.000001, "k=2")
@@ -65,14 +65,14 @@ fn FFTConventionSignAndNormalizationAreLocked() -> Void {
 [Fact]
 fn IFFTRoundTripNonTrivialSequence() -> Void {
     let signal = [
-        Complex(0.5, 0.0 - 0.25),
+        Complex(0.5, -0.25),
         Complex(1.0, 0.75),
-        Complex(0.0 - 0.5, 0.5),
-        Complex(0.25, 0.0 - 1.0),
+        Complex(-0.5, 0.5),
+        Complex(0.25, -1.0),
         Complex(2.0, 0.0),
-        Complex(0.0 - 1.5, 0.25),
+        Complex(-1.5, 0.25),
         Complex(0.75, 1.25),
-        Complex(0.0, 0.0 - 0.5)
+        Complex(0.0, -0.5)
     ]
 
     let spectrum = FastFourierTransform(signal)!
@@ -87,7 +87,7 @@ fn IFFTRoundTripNonTrivialSequence() -> Void {
 
 [Fact]
 fn FFTComposableFrequencyWorkflow() -> Void {
-    let signal = [Complex(1.0, 0.0), Complex(0.0 - 1.0, 0.0), Complex(1.0, 0.0), Complex(0.0 - 1.0, 0.0)]
+    let signal = [Complex(1.0, 0.0), Complex(-1.0, 0.0), Complex(1.0, 0.0), Complex(-1.0, 0.0)]
 
     let spectrum = FastFourierTransform(signal)!
     let dominantMagnitude = Max(
@@ -107,10 +107,10 @@ fn FFTComposableFrequencyWorkflow() -> Void {
 [Fact]
 fn FFTBuiltinMatchesReferenceImplementation() -> Void {
     let signal = [
-        Complex(0.5, 0.0 - 0.25),
+        Complex(0.5, -0.25),
         Complex(1.0, 0.75),
-        Complex(0.0 - 0.5, 0.5),
-        Complex(0.25, 0.0 - 1.0)
+        Complex(-0.5, 0.5),
+        Complex(0.25, -1.0)
     ]
 
     let referenceSpectrum = FastFourierTransform(signal)!

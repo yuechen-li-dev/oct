@@ -10,11 +10,11 @@ fn MinAndMaxScalarCases() -> Void {
 
 [Fact]
 fn ClampCoversRangeAndBoundOrdering() -> Void {
-    Assert.Equal(0.0, Clamp(0.0 - 4.0, 0.0, 10.0), "below lower clamps to lower")
+    Assert.Equal(0.0, Clamp(-4.0, 0.0, 10.0), "below lower clamps to lower")
     Assert.Equal(10.0, Clamp(11.0, 0.0, 10.0), "above upper clamps to upper")
     Assert.Equal(4.5, Clamp(4.5, 0.0, 10.0), "in-range is unchanged")
 
-    Assert.Equal(0.0, Clamp(0.0 - 4.0, 10.0, 0.0), "reversed bounds still clamp to normalized lower")
+    Assert.Equal(0.0, Clamp(-4.0, 10.0, 0.0), "reversed bounds still clamp to normalized lower")
     Assert.Equal(10.0, Clamp(11.0, 10.0, 0.0), "reversed bounds still clamp to normalized upper")
     Assert.Equal(4.5, Clamp(4.5, 10.0, 0.0), "reversed bounds keep in-range value")
 }
@@ -22,27 +22,27 @@ fn ClampCoversRangeAndBoundOrdering() -> Void {
 [Fact]
 fn FloorCeilRoundCoreBehavior() -> Void {
     Assert.Equal(3.0, Floor(3.9), "floor positive")
-    Assert.Equal(0.0 - 4.0, Floor(0.0 - 3.1), "floor negative")
+    Assert.Equal(-4.0, Floor(-3.1), "floor negative")
 
     Assert.Equal(4.0, Ceil(3.1), "ceil positive")
-    Assert.Equal(0.0 - 3.0, Ceil(0.0 - 3.9), "ceil negative")
+    Assert.Equal(-3.0, Ceil(-3.9), "ceil negative")
 
     Assert.Equal(3.0, Round(2.6), "round positive nearest")
-    Assert.Equal(0.0 - 3.0, Round(0.0 - 2.6), "round negative nearest")
+    Assert.Equal(-3.0, Round(-2.6), "round negative nearest")
     Assert.Equal(3.0, Round(2.5), "round half away from zero positive")
-    Assert.Equal(0.0 - 3.0, Round(0.0 - 2.5), "round half away from zero negative")
+    Assert.Equal(-3.0, Round(-2.5), "round half away from zero negative")
 }
 
 [Fact]
 fn BuiltinPowExpLnReferencePowAndHypotCoreBehavior() -> Void {
     Assert.Equal(8.0, Pow(2.0, 3.0), "builtin pow positive exponent")
-    Assert.Near(0.125, Pow(2.0, 0.0 - 3.0), 0.000001, "builtin pow negative exponent")
+    Assert.Near(0.125, Pow(2.0, -3.0), 0.000001, "builtin pow negative exponent")
     Assert.Equal(1.0, Pow(5.0, 0.0), "builtin pow zero exponent")
-    Assert.Equal(0.0, PowExpLnReference(0.0, 0.0 - 1.0), "reference pow zero to negative exponent is sentinel zero")
+    Assert.Equal(0.0, PowExpLnReference(0.0, -1.0), "reference pow zero to negative exponent is sentinel zero")
 
     Assert.Equal(0, Sign(0.0), "sign zero")
     Assert.Equal(1, Sign(3.2), "sign positive")
-    Assert.Equal(0 - 1, Sign(0.0 - 3.2), "sign negative")
+    Assert.Equal(-1, Sign(-3.2), "sign negative")
 
     Assert.Near(5.0, Hypot(3.0, 4.0), 0.000001, "hypot pythagorean")
 }
@@ -55,7 +55,7 @@ fn ComposableExpressionHelpers() -> Void {
 
     let radius = Hypot(3.0, 4.0)
     let trend = Sign(radius - 6.0)
-    Assert.Equal(0 - 1, trend, "helpers compose in classification-style workflows")
+    Assert.Equal(-1, trend, "helpers compose in classification-style workflows")
 }
 
 

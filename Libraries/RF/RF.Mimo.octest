@@ -3,12 +3,12 @@ package RF
 [Fact]
 fn IdentityMimoChannelPreservesTransmitVector() -> Void {
     let channel = MimoChannelFromRowMajor(2, 2, [1.0, 0.0, 0.0, 1.0])
-    let tx = [2.0, 0.0 - 3.0]
+    let tx = [2.0, -3.0]
 
     let rx = ApplyMimoChannel(channel, tx)
     Assert.Equal(2, Len(rx), "identity channel should preserve vector length")
     Assert.Near(2.0, rx[0], 0.000001, "identity channel should preserve first stream")
-    Assert.Near(0.0 - 3.0, rx[1], 0.000001, "identity channel should preserve second stream")
+    Assert.Near(-3.0, rx[1], 0.000001, "identity channel should preserve second stream")
 }
 
 [Fact]
@@ -33,13 +33,13 @@ fn OffDiagonalTermsIntroduceDeterministicCoupling() -> Void {
 
 [Fact]
 fn RectangularMimoChannelSupportsSmallNonSquareCases() -> Void {
-    let channel = MimoChannelFromRowMajor(2, 3, [1.0, 0.0, 2.0, 0.5, 1.0, 0.0 - 1.0])
+    let channel = MimoChannelFromRowMajor(2, 3, [1.0, 0.0, 2.0, 0.5, 1.0, -1.0])
     let tx = [1.0, 2.0, 3.0]
 
     let rx = ApplyMimoChannel(channel, tx)
     Assert.Equal(2, Len(rx), "2x3 channel should produce two receive streams")
     Assert.Near(7.0, rx[0], 0.000001, "rectangular first row mix")
-    Assert.Near(0.0 - 0.5, rx[1], 0.000001, "rectangular second row mix")
+    Assert.Near(-0.5, rx[1], 0.000001, "rectangular second row mix")
 }
 
 [Fact]
@@ -62,7 +62,7 @@ fn ShapeMismatchReturnsDeterministicSentinelWithoutReshape() -> Void {
 
 [Fact]
 fn GainAndPowerSummariesAreHandCheckable() -> Void {
-    let channel = MimoChannelFromRowMajor(2, 2, [1.0, 2.0, 0.0 - 1.0, 0.5])
+    let channel = MimoChannelFromRowMajor(2, 2, [1.0, 2.0, -1.0, 0.5])
     let tx = [2.0, 1.0]
 
     let rowGain = RowPowerGainSeries(channel)
