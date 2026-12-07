@@ -47,6 +47,8 @@ type parser struct {
 	// being parsed, outside any bracket of its own. There a `[` starts the
 	// next row and does not index the count. See parseMatrixRowCount.
 	matrixRowCountOpen bool
+	// A following attribute line belongs to the next top-level declaration.
+	packageLetOpen bool
 }
 
 // `vector[a, b]` is a vector literal, and `vector[i]` indexes a value named
@@ -377,6 +379,24 @@ func (p *parser) parseFile(src source.File) (ast.File, error) {
 				return ast.File{}, err
 			}
 			file.Enums = append(file.Enums, enumDecl)
+		case lex.KeywordLet:
+			if pendingMakePlan || pendingMakePure || pendingMakeNoWhile || pendingRequiresMakeAuthority || pendingFact || pendingTheory || pendingArtifact || pendingBenchmark || len(pendingInlineData) > 0 || len(pendingSuites) > 0 || pendingCycleTime != nil || pendingLane != "" {
+				return ast.File{}, p.errorAtCurrent("attributes cannot apply to a package let declaration")
+			}
+			start := p.current()
+			nameScope := p.enterNameScope()
+			p.packageLetOpen = true
+			stmt, err := p.parseLetStmt()
+			p.packageLetOpen = false
+			p.leaveNameScope(nameScope)
+			if err != nil {
+				return ast.File{}, err
+			}
+			binding := stmt.(ast.LetStmt)
+			if binding.Name == "vector" || binding.Name == ast.OptionTypeName {
+				return ast.File{}, p.errorAtToken(start, fmt.Sprintf("%q is reserved in package let declarations", binding.Name))
+			}
+			file.Lets = append(file.Lets, ast.PackageLetDecl{LetStmt: binding, SourcePath: src.Path, Line: start.Line, Column: start.Column})
 		case lex.KeywordFn, lex.KeywordAsync:
 			isAsync := p.match(lex.KeywordAsync)
 			if isAsync && p.current().Kind != lex.KeywordFn {
@@ -526,7 +546,7 @@ func (p *parser) parseFile(src source.File) (ast.File, error) {
 			}
 			file.Flows = append(file.Flows, flow)
 		default:
-			return ast.File{}, p.errorAtCurrent("expected 'concept', 'record', 'enum', 'fn', 'async fn', 'flow', or 'query' at top level")
+			return ast.File{}, p.errorAtCurrent("expected 'let', 'concept', 'record', 'enum', 'fn', 'async fn', 'flow', or 'query' at top level")
 		}
 	}
 	if pendingFact || pendingTheory || pendingArtifact || pendingBenchmark || len(pendingInlineData) > 0 || len(pendingSuites) > 0 || pendingCycleTime != nil || pendingLane != "" {
@@ -2397,6 +2417,8 @@ func (p *parser) parsePostfixExpr() (ast.Expr, error) {
 			expr = ast.CallExpr{Callee: expr, TypeArguments: typeArguments, Arguments: arguments, Line: callToken.Line, Column: callToken.Column}
 		case p.matrixRowCountOpen && p.current().Kind == lex.LeftBracket:
 			// The next row of the matrix literal; see parseMatrixRowCount.
+			return expr, nil
+		case p.packageLetOpen && p.current().Kind == lex.LeftBracket && p.current().Line > p.peek(-1).Line:
 			return expr, nil
 		case p.current().Kind == lex.LeftBracket && p.looksLikeLegacyTypeArgumentList():
 			return nil, p.errorAtCurrent("type arguments must use '<...>'; legacy '[...]' syntax is no longer supported")

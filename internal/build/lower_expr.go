@@ -38,6 +38,11 @@ func (c *lowerCtx) lowerExpr(expr ast.Expr) (string, string, bool, error) {
 		if ok {
 			return c.goLocalName(e.Name), t, false, nil
 		}
+		if literal, exists := c.pkg.LetValues[e.Name]; exists {
+			return c.withExpectedType("", func() (string, string, bool, error) {
+				return c.lowerExpr(literal)
+			})
+		}
 		if symbol, signature, ok := c.resolveNamedFunctionValue(e); ok {
 			return symbol, signature, false, nil
 		}

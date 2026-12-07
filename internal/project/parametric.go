@@ -111,6 +111,7 @@ func (e *parametricElaborator) collectTemplates() error {
 
 func (e *parametricElaborator) processConcreteDeclarations() error {
 	processedRecords, processedFunctions, processedFlows := map[string]int{}, map[string]int{}, map[string]int{}
+	processedLets := map[string]bool{}
 	for {
 		progress := false
 		packageNames := make([]string, 0, len(e.program.Packages))
@@ -120,6 +121,18 @@ func (e *parametricElaborator) processConcreteDeclarations() error {
 		sort.Strings(packageNames)
 		for _, pkgName := range packageNames {
 			pkg := e.program.Packages[pkgName]
+			if !processedLets[pkgName] {
+				for i, binding := range pkg.Lets {
+					rewritten, err := e.rewriteStmt(pkgName, binding.LetStmt, ast.TypeRef{}, nil)
+					if err != nil {
+						return fmt.Errorf("%s:%d:%d: package let %s: %w", binding.SourcePath, binding.Line, binding.Column, binding.Name, err)
+					}
+					pkg = e.program.Packages[pkgName]
+					pkg.Lets[i].LetStmt = rewritten.(ast.LetStmt)
+					progress = true
+				}
+				processedLets[pkgName] = true
+			}
 			for processedRecords[pkgName] < len(pkg.Records) {
 				i := processedRecords[pkgName]
 				decl, err := e.rewriteRecord(pkgName, pkg.Records[i], nil)

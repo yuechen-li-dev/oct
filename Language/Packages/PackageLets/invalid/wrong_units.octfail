@@ -1,0 +1,7 @@
+expect error: "package let Bandwidth: expected Float<1/s>, got Float<m>"
+
+package Main
+
+let Bandwidth: Float<Hz> = 3.0m
+
+fn Main() -> Int { return 0 }

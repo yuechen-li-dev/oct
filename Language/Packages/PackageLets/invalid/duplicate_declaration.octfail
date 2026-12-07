@@ -1,0 +1,7 @@
+expect error: "duplicate declaration 'Limit'"
+
+package Main
+
+let Limit = 5
+fn Limit() -> Int { return 7 }
+fn Main() -> Int { return 0 }

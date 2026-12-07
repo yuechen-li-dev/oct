@@ -359,6 +359,7 @@ type interpreter struct {
 	// program is what the maps below index. A Json call describes its type
 	// from it.
 	program                  project.Program
+	packageValues            map[string]Value
 	functions                map[string]ast.FunctionDecl
 	records                  map[string]ast.RecordDecl
 	enums                    map[string]ast.EnumDecl
@@ -685,6 +686,7 @@ func newInterpreter(program project.Program, stdout io.Writer) (interpreter, err
 	interp := interpreter{
 		fftEngine:      fft.NewEngine(),
 		program:        program,
+		packageValues:  make(map[string]Value),
 		functions:      make(map[string]ast.FunctionDecl),
 		records:        make(map[string]ast.RecordDecl),
 		enums:          make(map[string]ast.EnumDecl),
@@ -728,6 +730,19 @@ func newInterpreter(program project.Program, stdout io.Writer) (interpreter, err
 			key := currentPkg + "." + flow.Name
 			interp.flows[key] = flow
 			interp.flowSource[key] = currentPkg
+		}
+	}
+	for currentPkg, pkg := range program.Packages {
+		for _, decl := range pkg.Lets {
+			literal, ok := pkg.LetValues[decl.Name]
+			if !ok {
+				return interpreter{}, fmt.Errorf("package let %s.%s has not been type checked", currentPkg, decl.Name)
+			}
+			value, err := interp.evalExpr(newEnvironment(nil), currentPkg, literal)
+			if err != nil {
+				return interpreter{}, fmt.Errorf("materialize package let %s.%s: %w", currentPkg, decl.Name, err)
+			}
+			interp.packageValues[currentPkg+"."+decl.Name] = value.value
 		}
 	}
 	index, err := buildInterpretedWrapperIndex(program)
@@ -1859,6 +1874,9 @@ func (i interpreter) evalExpr(env *environment, pkgName string, expr ast.Expr) (
 			return evalResult{value: valueBinding.value}, nil
 		}
 		functionKey := pkgName + "." + node.Name
+		if value, exists := i.packageValues[functionKey]; exists {
+			return evalResult{value: value}, nil
+		}
 		if _, exists := i.functions[functionKey]; exists {
 			return evalResult{value: Value{Kind: ValueFunc, Function: FunctionValue{Key: functionKey}}}, nil
 		}

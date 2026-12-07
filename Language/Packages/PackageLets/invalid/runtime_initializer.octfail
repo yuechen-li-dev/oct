@@ -1,0 +1,11 @@
+expect error: "function calls are not supported in a package let initializer"
+
+package Main
+
+concept Configuration {
+    A: Int
+}
+let Default = Configuration { A: ReadValue() }
+
+fn ReadValue() -> Int { return 7 }
+fn Main() -> Int { return 0 }

@@ -1,0 +1,11 @@
+expect error: "requirement in Test cannot be evaluated at compile time"
+
+package Main
+
+let Limit = 5
+
+fn Test(Limit: Int) -> Void {
+    Require(Limit == 5)
+}
+
+fn Main() -> Int { return 0 }

@@ -107,6 +107,9 @@ func ExpandFile(file ast.File) (ast.File, error) {
 		fn.ErrorType = mustExpand(fn.ErrorType, aliases)
 		fn.Body = expandBlock(fn.Body, aliases, refinements)
 	}
+	for i := range file.Lets {
+		file.Lets[i].LetStmt = expandStmt(file.Lets[i].LetStmt, aliases, refinements).(ast.LetStmt)
+	}
 	for i := range file.Flows {
 		flow := &file.Flows[i]
 		for j := range flow.Parameters {

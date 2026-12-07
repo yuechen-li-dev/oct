@@ -1,0 +1,300 @@
+package Main
+
+import Random
+import String
+
+// Discrete-time slot simulation with an RF budget.
+concept RadioSpec {
+    Bandwidth: Float<Hz>
+    SampleRate: Float<Hz>
+    TuneFloor: Float<Hz>
+}
+
+let B200mini = RadioSpec {
+    Bandwidth: 56000000.0Hz
+    SampleRate: 30000000.0Hz
+    TuneFloor: 70000000.0Hz
+}
+let B200miniMaxSampleRate = 61440000.0Hz
+let ChannelWidth = 24000000.0Hz
+let GuardToPlant = 80000000.0Hz
+let GuardBetweenLanes = 100000000.0Hz
+let PathLimit = 1675000000.0Hz
+let SlotTicks = 10
+let DataTicks = 9
+let MHz = 1000000.0Hz
+let Target = 2500000000.0Hz
+
+record Split {
+    Enabled: Bool
+    ForwardLow: Float<Hz>
+    ReverseLow: Float<Hz>
+}
+
+// Ascending whitelist of hypothetical characterized filter paths, not site authorization.
+fn ChooseSplit(planVerified: Bool, protectedEdge: Float<Hz>) -> Split {
+    Require(ChannelWidth <= B200mini.Bandwidth and ChannelWidth <= B200mini.SampleRate,
+        "the occupied channel must fit the RF and sample bandwidth")
+    Require(2.0 * B200mini.SampleRate <= B200miniMaxSampleRate,
+        "both streams must fit the shared host sample budget")
+    let off = Split { Enabled: false ForwardLow: 0.0Hz ReverseLow: 0.0Hz }
+    if not planVerified { return off }
+    let lowerEdges = [1325000000.0Hz, 1451000000.0Hz, 1577000000.0Hz]
+    for i in 0..Len(lowerEdges) {
+        let forward = lowerEdges[i]
+        if forward >= B200mini.TuneFloor and forward >= protectedEdge + GuardToPlant {
+            for j in (i + 1)..Len(lowerEdges) {
+                let reverse = lowerEdges[j]
+                if reverse >= forward + ChannelWidth + GuardBetweenLanes and reverse + ChannelWidth <= PathLimit {
+                    return Split { Enabled: true ForwardLow: forward ReverseLow: reverse }
+                }
+            }
+        }
+    }
+    return off
+}
+
+enum Incumbent { Absent Continuous Bursty }
+enum Policy { Protected Lbt PerfectSense Oracle }
+
+record Traffic {
+    Kind: Incumbent
+    Start: Float
+    End: Float
+}
+
+record Slot {
+    BusyAtSense: Bool
+    BusyTicks: Int
+    BusyAtEnd: Bool
+}
+
+record Sensors {
+    Hidden: Random.Stream
+    EndA: Random.Stream
+    EndB: Random.Stream
+}
+
+record Totals {
+    Slots: Int
+    OccupiedTicks: Int
+    Attempts: Int
+    ClashPackets: Int
+    ClashTicks: Int
+    DeliveredA: Int
+    DeliveredB: Int
+    BothDelivered: Int
+}
+
+fn MakeSensors(stream: Random.Stream) -> Sensors {
+    return Sensors {
+        Hidden: Random.Fork(stream, "common-blind")
+        EndA: Random.Fork(stream, "end-a")
+        EndB: Random.Fork(stream, "end-b")
+    }
+}
+
+fn EmptyTotals() -> Totals {
+    return Totals {
+        Slots: 0 OccupiedTicks: 0 Attempts: 0 ClashPackets: 0 ClashTicks: 0
+        DeliveredA: 0 DeliveredB: 0 BothDelivered: 0
+    }
+}
+
+fn Count(value: Bool) -> Int {
+    return if value { 1 } else { 0 }
+}
+
+fn NextBusy(busy: Bool, traffic: Traffic, u: Float) -> Bool {
+    return if busy { u >= traffic.End } else { u < traffic.Start }
+}
+
+fn ObserveSlot(traffic: Traffic, busyBefore: Bool, draws: Random.Stream, slot: Int) -> Slot {
+    if traffic.Kind == Incumbent.Absent {
+        return Slot { BusyAtSense: false BusyTicks: 0 BusyAtEnd: false }
+    }
+    if traffic.Kind == Incumbent.Continuous {
+        return Slot { BusyAtSense: true BusyTicks: DataTicks BusyAtEnd: true }
+    }
+    let first = slot * SlotTicks
+    let atSense = NextBusy(busyBefore, traffic, Random.Unit(draws, first))
+    var busy = atSense
+    var ticks = 0
+    for i in 1..SlotTicks {
+        busy = NextBusy(busy, traffic, Random.Unit(draws, first + i))
+        ticks = ticks + Count(busy)
+    }
+    return Slot { BusyAtSense: atSense BusyTicks: ticks BusyAtEnd: busy }
+}
+
+fn TwoEndClear(busy: Bool, sensors: Sensors, slot: Int) -> Bool {
+    let a = Random.Unit(sensors.EndA, slot)
+    let b = Random.Unit(sensors.EndB, slot)
+    if busy {
+        let commonBlind = Random.Unit(sensors.Hidden, slot) < 0.05
+        return commonBlind or (a < 0.10 and b < 0.10)
+    }
+    return a >= 0.01 and b >= 0.01
+}
+
+fn Permit(policy: Policy, splitEnabled: Bool, slot: Slot, sensors: Sensors, i: Int) -> Bool {
+    return switch policy {
+        case Policy.Protected => splitEnabled
+        case Policy.Lbt => TwoEndClear(slot.BusyAtSense, sensors, i)
+        case Policy.PerfectSense => not slot.BusyAtSense
+        case Policy.Oracle => slot.BusyTicks == 0
+    }
+}
+
+fn RunTrace(total: Totals, policy: Policy, splitEnabled: Bool, trafficA: Traffic, trafficB: Traffic, seed: Int, slots: Int) -> Totals {
+    let run = Random.Seeded(seed)
+    let occupancyA = Random.Fork(run, "occupancy-a")
+    let occupancyB = Random.Fork(run, "occupancy-b")
+    let sensorsA = MakeSensors(Random.Fork(run, "sensors-a"))
+    let sensorsB = MakeSensors(Random.Fork(run, "sensors-b"))
+    // Initialize burst traces in stationarity; use a disjoint index from all transitions.
+    var busyA = trafficA.Kind == Incumbent.Bursty and Random.Unit(occupancyA, slots * SlotTicks) < trafficA.Start / (trafficA.Start + trafficA.End)
+    var busyB = trafficB.Kind == Incumbent.Bursty and Random.Unit(occupancyB, slots * SlotTicks) < trafficB.Start / (trafficB.Start + trafficB.End)
+    var r = total
+    for i in 0..slots {
+        let a = ObserveSlot(trafficA, busyA, occupancyA, i)
+        let b = ObserveSlot(trafficB, busyB, occupancyB, i)
+        busyA = a.BusyAtEnd
+        busyB = b.BusyAtEnd
+        let sendA = Permit(policy, splitEnabled, a, sensorsA, i)
+        let sendB = Permit(policy, splitEnabled, b, sensorsB, i)
+        let okA = sendA and a.BusyTicks == 0
+        let okB = sendB and b.BusyTicks == 0
+        r = r with {
+            Slots: r.Slots + 1
+            OccupiedTicks: r.OccupiedTicks + a.BusyTicks + b.BusyTicks
+            Attempts: r.Attempts + Count(sendA) + Count(sendB)
+            ClashPackets: r.ClashPackets + Count(sendA and not okA) + Count(sendB and not okB)
+            ClashTicks: r.ClashTicks + Count(sendA) * a.BusyTicks + Count(sendB) * b.BusyTicks
+            DeliveredA: r.DeliveredA + Count(okA)
+            DeliveredB: r.DeliveredB + Count(okB)
+            BothDelivered: r.BothDelivered + Count(okA and okB)
+        }
+    }
+    return r
+}
+
+fn RunCase(policy: Policy, splitEnabled: Bool, trafficA: Traffic, trafficB: Traffic) -> Totals {
+    let seeds = [1103, 4027, 9871, 13751, 45887]
+    var total = EmptyTotals()
+    for i in 0..Len(seeds) {
+        total = RunTrace(total, policy, splitEnabled, trafficA, trafficB, seeds[i], 20000)
+    }
+    return total
+}
+
+fn PayloadRate(bitsPerSymbol: Float) -> Float<Hz> {
+    return PayloadRateForWidth(ChannelWidth, bitsPerSymbol)
+}
+
+fn PayloadRateForWidth(width: Float<Hz>, bitsPerSymbol: Float) -> Float<Hz> {
+    return width * bitsPerSymbol * 0.80 * 0.85 * (Float(DataTicks) / Float(SlotTicks))
+}
+
+fn Pct(n: Int, d: Int) -> String {
+    return if d == 0 { "n/a" } else { FormatFloat(100.0 * Float(n) / Float(d), 3) }
+}
+
+fn Goodput(rate: Float<Hz>, count: Int, slots: Int) -> String {
+    return FormatFloat(rate / MHz * Float(count) / Float(slots), 3)
+}
+
+fn PrintCase(label: String, total: Totals, rate: Float<Hz>) -> Void {
+    Print(label + "," + Pct(total.OccupiedTicks, DataTicks * 2 * total.Slots) + ","
+        + String.From<Int>(total.Attempts) + "," + Pct(total.ClashPackets, total.Attempts) + ","
+        + Pct(total.ClashTicks, total.OccupiedTicks) + "," + Goodput(rate, total.DeliveredA, total.Slots) + ","
+        + Goodput(rate, total.DeliveredB, total.Slots) + "," + Goodput(rate, total.DeliveredA + total.DeliveredB, total.Slots)
+        + "," + Pct(total.BothDelivered, total.Slots))
+}
+
+fn PrintCaseHeader() -> Void {
+    Print("scenario,incumbent_occupancy_pct,attempts,overlap_pct_of_attempts,overlapped_pct_of_incumbent_time,"
+        + "a_to_b_mbps,b_to_a_mbps,sum_mbps,both_delivered_slots_pct")
+}
+
+fn PrintSplit(split: Split) -> Void {
+    if split.Enabled {
+        Print("FDD band edges (MHz): " + FormatFloat(split.ForwardLow / MHz, 0) + "-"
+            + FormatFloat((split.ForwardLow + ChannelWidth) / MHz, 0) + " A to B; "
+            + FormatFloat(split.ReverseLow / MHz, 0) + "-"
+            + FormatFloat((split.ReverseLow + ChannelWidth) / MHz, 0) + " B to A")
+    }
+}
+
+fn RequiredSnrDb(rate: Float<Hz>, width: Float<Hz>) -> Float {
+    return 10.0 * Log10(Pow(2.0, rate / width) - 1.0)
+}
+
+fn EffectiveSinrDb(isolation: Float) -> Float {
+    // Illustrative 0 dBm local TX, -50 dBm desired RX, -92 dBm RX noise.
+    return -50.0 - 10.0 * Log10(Pow(10.0, -92.0 / 10.0) + Pow(10.0, -isolation / 10.0))
+}
+
+fn PrintBudget() -> Void {
+    Print("B200mini 1x1 / FDD / offline slot simulation")
+    Print("Payload Mbps per direction at 64/256/1024 QAM: " + FormatFloat(PayloadRate(6.0) / MHz, 3)
+        + " / " + FormatFloat(PayloadRate(8.0) / MHz, 3) + " / " + FormatFloat(PayloadRate(10.0) / MHz, 3))
+    Print("Optimistic 56 MHz x uncoded 4096-QAM raw Mbps per direction: " + FormatFloat(12.0 * B200mini.Bandwidth / MHz, 3))
+    Print("ADC output alphabet bound (12b I + 12b Q at 61.44 MS/s), Mbps per direction: "
+        + FormatFloat(24.0 * B200miniMaxSampleRate / MHz, 3))
+    Print("Ideal AWGN requirement at 56 MHz for 2.5 Gbps aggregate / 2.5 Gbps per direction, dB: "
+        + FormatFloat(RequiredSnrDb(Target / 2.0, B200mini.Bandwidth), 3) + " / "
+        + FormatFloat(RequiredSnrDb(Target, B200mini.Bandwidth), 3))
+    Print("Required occupied MHz per direction at modeled 256-QAM efficiency, target aggregate / each way: "
+        + FormatFloat(ChannelWidth / MHz * Target / (2.0 * PayloadRate(8.0)), 3) + " / "
+        + FormatFloat(ChannelWidth / MHz * Target / PayloadRate(8.0), 3))
+    Print("Illustrative FDD RX SINR at 70/85/100 dB effective isolation, dB: "
+        + FormatFloat(EffectiveSinrDb(70.0), 3) + " / " + FormatFloat(EffectiveSinrDb(85.0), 3)
+        + " / " + FormatFloat(EffectiveSinrDb(100.0), 3))
+}
+
+record ContentionCase {
+    Label: String
+    Result: Totals
+}
+
+fn ContentionCases(continuous: Traffic) -> ContentionCase[] {
+    let busy = Traffic { Kind: Incumbent.Bursty Start: 0.20 End: 0.08 }
+    let busier = busy with { Start: 0.32 }
+    return [
+        ContentionCase { Label: "continuous downstream LBT" Result: RunCase(Policy.Lbt, false, continuous, continuous) },
+        ContentionCase { Label: "continuous downstream perfect sense" Result: RunCase(Policy.PerfectSense, false, continuous, continuous) },
+        ContentionCase { Label: "71pct bursty LBT" Result: RunCase(Policy.Lbt, false, busy, busy) },
+        ContentionCase { Label: "71pct bursty perfect sense" Result: RunCase(Policy.PerfectSense, false, busy, busy) },
+        ContentionCase { Label: "71pct bursty slot oracle" Result: RunCase(Policy.Oracle, false, busy, busy) },
+        ContentionCase { Label: "80pct bursty LBT" Result: RunCase(Policy.Lbt, false, busier, busier) },
+        ContentionCase { Label: "80pct bursty perfect sense" Result: RunCase(Policy.PerfectSense, false, busier, busier) },
+        ContentionCase { Label: "80pct bursty slot oracle" Result: RunCase(Policy.Oracle, false, busier, busier) }
+    ]
+}
+
+fn PrintContentionCases(cases: ContentionCase[], rate: Float<Hz>) -> Void {
+    for i in 0..Len(cases) {
+        PrintCase(cases[i].Label, cases[i].Result, rate)
+    }
+}
+
+fn Main() -> Void {
+    let split = ChooseSplit(true, 1218000000.0Hz)
+    let noSplit = ChooseSplit(true, 1794000000.0Hz)
+    let unknown = ChooseSplit(false, 1218000000.0Hz)
+    let clear = Traffic { Kind: Incumbent.Absent Start: 0.0 End: 1.0 }
+    let continuous = clear with { Kind: Incumbent.Continuous }
+    let rate = PayloadRate(8.0)
+    PrintBudget()
+    PrintSplit(split)
+    Print("5 seeds x 20000 1-ms slots per case; 100 us sensing/control + 900 us data")
+    PrintCaseHeader()
+    let protected = RunCase(Policy.Protected, split.Enabled, clear, clear)
+    PrintCase("1218 MHz protected FDD", protected, rate)
+    PrintCase("1794 MHz no eligible FDD pair", RunCase(Policy.Protected, noSplit.Enabled, continuous, continuous), rate)
+    PrintCase("unverified plan", RunCase(Policy.Protected, unknown.Enabled, continuous, continuous), rate)
+    let contention = ContentionCases(continuous)
+    PrintContentionCases(contention, rate)
+    RunX440(protected, contention, clear, continuous)
+}

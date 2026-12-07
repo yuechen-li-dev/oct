@@ -59,17 +59,23 @@ fn Generate() -> Model {
 
 The condition must have type `Bool`. The optional explanation must be a compile-time `String`. A true requirement erases before interpretation or Go lowering. A false requirement stops compilation at its Oct source location and reports the enclosing function, explanation, and condition. A non-evaluable requirement is rejected; there is no runtime fallback.
 
-The M0 proof evaluator is deliberately bounded to:
+The proof evaluator is deliberately bounded to:
 
-- Boolean, integer, string, and array literals;
+- Boolean, integer, floating-point, string, and array literals;
 - immutable `let` bindings whose initializer is in this subset;
-- `not`, integer unary minus, Boolean `and`/`or`;
-- integer arithmetic and comparisons;
+- [package-level values](variables-and-values.md#package-level-bindings),
+  ordinary record literals with evaluable fields, and their field access;
+- `not`, numeric unary minus, Boolean `and`/`or`;
+- numeric arithmetic and comparisons, including checked units;
 - Boolean and string equality/inequality, plus string concatenation;
 - `Len` over a statically shaped array literal or immutable binding;
 - parentheses.
 
-Parameters, `var`, assignments, indexing, record-field inspection, arbitrary function calls, loops, file/process/environment access, clock, randomness, network access, and unrestricted interpreter execution are outside the M0 requirement boundary. This is a small compile-time proof pass in the existing checker, not a second interpreter or comptime VM.
+Parameters, `var`, assignments, indexing, arbitrary function calls, loops,
+file/process/environment access, clock, randomness, network access, and
+unrestricted interpreter execution are outside the requirement boundary.
+This is a small compile-time proof pass in the existing checker, not a
+second interpreter or comptime VM.
 
 Legacy dynamic `Require` preconditions were migrated to explicit runtime validation. Recoverable APIs should use fallible `Error` results; existing non-recoverable library boundaries use `Assert.True`, which remains runtime behavior and is not a concept requirement.
 

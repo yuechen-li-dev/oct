@@ -1,0 +1,84 @@
+package Main
+
+// CG_1600 with 100 GbE and DPDK. The selected UHD rate uses a 4 GS/s converter.
+let X440 = RadioSpec {
+    Bandwidth: 1600000000.0Hz
+    SampleRate: 1000000000.0Hz
+    TuneFloor: 30000000.0Hz
+}
+let X440ConverterRate = 4000000000.0Hz
+let X440UsableWidth = 0.8 * X440.SampleRate
+let X440IqWireRate = 32.0 * X440.SampleRate
+let X440HostRate = 100000000000.0Hz
+let X440BenchWidth = 600000000.0Hz
+
+record WidebandSplit {
+    Width: Float<Hz>
+    ForwardLow: Float<Hz>
+    ReverseLow: Float<Hz>
+}
+
+// Maximize the symmetric width in a single verified passband, with the original FDD gap.
+// A zero width represents the muted state. Keep every tone in the first Nyquist zone.
+fn ChooseWidebandSplit(verified: Bool, low: Float<Hz>, high: Float<Hz>, widthCap: Float<Hz>) -> WidebandSplit {
+    Require(X440IqWireRate < X440HostRate, "each stream must fit its 100 GbE direction")
+    let muted = WidebandSplit { Width: 0.0Hz ForwardLow: 0.0Hz ReverseLow: 0.0Hz }
+    if not verified or low < X440.TuneFloor or high > 0.5 * X440ConverterRate {
+        return muted
+    }
+    if widthCap > X440UsableWidth or widthCap > X440.Bandwidth {
+        return muted
+    }
+    let symmetricWidth = (high - low - GuardBetweenLanes) / 2.0
+    let width = if symmetricWidth < widthCap { symmetricWidth } else { widthCap }
+    if width <= 0.0Hz { return muted }
+    return WidebandSplit { Width: width ForwardLow: low ReverseLow: low + width + GuardBetweenLanes }
+}
+
+fn SharedWidebandSplit(verified: Bool, protectedEdge: Float<Hz>) -> WidebandSplit {
+    return ChooseWidebandSplit(verified, protectedEdge + GuardToPlant, PathLimit, X440UsableWidth)
+}
+
+fn X440BenchSplit() -> WidebandSplit {
+    return ChooseWidebandSplit(true, 200000000.0Hz, PathLimit, X440BenchWidth)
+}
+
+fn WidebandEdges(split: WidebandSplit) -> String {
+    return FormatFloat(split.ForwardLow / MHz, 1) + "-" + FormatFloat((split.ForwardLow + split.Width) / MHz, 1)
+        + " and " + FormatFloat(split.ReverseLow / MHz, 1) + "-" + FormatFloat((split.ReverseLow + split.Width) / MHz, 1)
+}
+
+fn PrintWidebandCase(label: String, split: WidebandSplit, clear: Traffic, continuous: Traffic) -> Void {
+    let enabled = split.Width > 0.0Hz
+    let traffic = if enabled { clear } else { continuous }
+    let result = RunCase(Policy.Protected, enabled, traffic, traffic)
+    PrintCase(label, result, PayloadRateForWidth(split.Width, 8.0))
+}
+
+fn RunX440(original: Totals, contention: ContentionCase[], clear: Traffic, continuous: Traffic) -> Void {
+    let edge = 1218000000.0Hz
+    let shared = SharedWidebandSplit(true, edge)
+    let bench = X440BenchSplit()
+    let requiredWidth = MHz * Target / PayloadRateForWidth(MHz, 8.0)
+    let requiredEdge = edge + GuardToPlant + 2.0 * requiredWidth + GuardBetweenLanes
+    Print("X440 pair / CG_1600 / 1000 MS/s per IQ stream / 4 GS/s converter / 100 GbE full duplex")
+    Print("IQ transport Gbps per direction: " + FormatFloat(X440IqWireRate / (1000.0 * MHz), 3))
+    Print("Shared 1218 MHz profile upper-bound FDD bands (MHz): " + WidebandEdges(shared))
+    Print("Isolated-coax control FDD bands (MHz): " + WidebandEdges(bench))
+    Print("Required MHz per direction at modeled 256-QAM efficiency: " + FormatFloat(requiredWidth / MHz, 3))
+    Print("Required cable upper edge in the 1218 MHz FDD geometry, MHz: " + FormatFloat(requiredEdge / MHz, 3))
+    Print("Shared maximum symmetric MHz and ideal SNR dB at 2.5 Gbps each way: "
+        + FormatFloat(shared.Width / MHz, 3) + " / " + FormatFloat(RequiredSnrDb(Target, shared.Width), 3))
+    Print("Shared maximum width, 4096-QAM payload Mbps per direction: "
+        + FormatFloat(PayloadRateForWidth(shared.Width, 12.0) / MHz, 3))
+    Print("Isolated control, 64-QAM payload Mbps per direction: "
+        + FormatFloat(PayloadRateForWidth(bench.Width, 6.0) / MHz, 3))
+    PrintCaseHeader()
+    PrintCase("1218 MHz original 24 MHz bands", original, PayloadRate(8.0))
+    PrintWidebandCase("1218 MHz widest symmetric FDD", shared, clear, continuous)
+    PrintWidebandCase("1794 MHz no eligible FDD pair", SharedWidebandSplit(true, 1794000000.0Hz), clear, continuous)
+    PrintWidebandCase("unverified plan", SharedWidebandSplit(false, edge), clear, continuous)
+    PrintWidebandCase("isolated coax control", bench, clear, continuous)
+    Print("Counterfactual overlapping 600 MHz lanes, identical incumbent and sensing traces")
+    PrintContentionCases(contention, PayloadRateForWidth(bench.Width, 8.0))
+}

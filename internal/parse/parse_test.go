@@ -821,7 +821,7 @@ func TestBuildFileParsesNestedIndexAssignmentTarget(t *testing.T) {
 }
 
 func TestBuildFileRejectsInvalidTopLevelContent(t *testing.T) {
-	assertParseErrorContains(t, "let x = 1", "expected 'concept', 'record', 'enum', 'fn', 'async fn', 'flow', or 'query' at top level")
+	assertParseErrorContains(t, "var x = 1", "expected 'let', 'concept', 'record', 'enum', 'fn', 'async fn', 'flow', or 'query' at top level")
 }
 
 func TestBuildFileRejectsUnterminatedBlock(t *testing.T) {

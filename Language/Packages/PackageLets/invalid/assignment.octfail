@@ -1,0 +1,10 @@
+expect error: "cannot assign to immutable binding 'Limit'"
+
+package Main
+
+let Limit = 5
+
+fn Main() -> Int {
+    Limit = 10
+    return Limit
+}

@@ -17,6 +17,7 @@ type File struct {
 	Concepts  []ConceptDecl
 	Records   []RecordDecl
 	Enums     []EnumDecl
+	Lets      []PackageLetDecl
 	Functions []FunctionDecl
 	Flows     []FlowDecl
 	// MarkupSpans lists the source extent of every Oct-XML element in the
@@ -27,6 +28,14 @@ type File struct {
 	// ContextualExpressionStarts records expression offsets after contextual
 	// keywords, whose lexical token otherwise looks like an ordinary name.
 	ContextualExpressionStarts []int
+}
+
+// PackageLetDecl names a value computed by the bounded compile-time evaluator.
+type PackageLetDecl struct {
+	LetStmt
+	SourcePath string
+	Line       int
+	Column     int
 }
 
 // MarkupSpan is the byte range of one Oct-XML element in its source file,

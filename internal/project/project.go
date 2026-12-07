@@ -26,6 +26,10 @@ type Package struct {
 	Concepts  []ast.ConceptDecl
 	Records   []ast.RecordDecl
 	Enums     []ast.EnumDecl
+	Lets      []ast.PackageLetDecl
+	// LetValues contains the closed literals materialized by type checking.
+	// Code generation and interpretation never execute the source initializers.
+	LetValues map[string]ast.Expr
 	Functions []ast.FunctionDecl
 	Flows     []ast.FlowDecl
 	Wrappers  []WrapperMetadata
@@ -339,6 +343,13 @@ func (b *builder) loadPackage(packageName string, directory string) error {
 			declSet[enumDecl.Name] = struct{}{}
 			pkg.Enums = append(pkg.Enums, enumDecl)
 		}
+		for _, binding := range file.Lets {
+			if _, exists := declSet[binding.Name]; exists {
+				return fmt.Errorf("%s:%d:%d: duplicate declaration '%s' in package '%s'", binding.SourcePath, binding.Line, binding.Column, binding.Name, packageName)
+			}
+			declSet[binding.Name] = struct{}{}
+			pkg.Lets = append(pkg.Lets, binding)
+		}
 		for _, fn := range file.Functions {
 			if _, exists := declSet[fn.Name]; exists {
 				return fmt.Errorf("duplicate declaration '%s' in package '%s'", fn.Name, packageName)
@@ -354,13 +365,14 @@ func (b *builder) loadPackage(packageName string, directory string) error {
 			pkg.Flows = append(pkg.Flows, flow)
 		}
 	}
-	expanded, err := concept.ExpandFile(ast.File{Package: packageName, Concepts: pkg.Concepts, Records: pkg.Records, Enums: pkg.Enums, Functions: pkg.Functions, Flows: pkg.Flows})
+	expanded, err := concept.ExpandFile(ast.File{Package: packageName, Concepts: pkg.Concepts, Records: pkg.Records, Enums: pkg.Enums, Lets: pkg.Lets, Functions: pkg.Functions, Flows: pkg.Flows})
 	if err != nil {
 		return err
 	}
 	pkg.Concepts = expanded.Concepts
 	pkg.Records = expanded.Records
 	pkg.Enums = expanded.Enums
+	pkg.Lets = expanded.Lets
 	pkg.Functions = expanded.Functions
 	pkg.Flows = expanded.Flows
 

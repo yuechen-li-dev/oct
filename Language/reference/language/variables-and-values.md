@@ -24,6 +24,40 @@ Use `var` only when reassignment is required.
 - Array element assignment value must match the array element type exactly, with the same exception: an `Int` assigned to an element of a `Float` array is assigned as that `Float`.
 - Assignment never changes a binding's declared/inferred type.
 
+## Package-level bindings
+
+A package-level `let` names an immutable value whose initializer must be
+evaluated during type checking. It is visible across the source files of
+its own package, including in functions and flows. Initializers can refer
+to other bindings in that package in any declaration order. Dependency
+cycles and duplicate package names are errors. Local bindings can shadow
+a package binding under the usual lexical scope rules.
+
+The initial subset includes finite `Float`, `Int`, `Bool`, and `String`
+values, checked units, scalar operators, and ordinary records or record-shaped
+concepts composed of these values. Use record construction and field access
+to group related data. Calls, arrays, and refined values are outside this
+subset. There is no runtime initialization and no package-level `var`.
+
+```oct
+package Main
+
+concept RadioSpec {
+    Bandwidth: Float<Hz>
+    SampleRate: Float<Hz>
+}
+
+let ReferenceRadio = RadioSpec {
+    Bandwidth: 56000000.0Hz
+    SampleRate: 61440000.0Hz
+}
+
+fn Main() -> Float<Hz> {
+    Require(ReferenceRadio.Bandwidth <= ReferenceRadio.SampleRate)
+    return ReferenceRadio.Bandwidth
+}
+```
+
 ## Scope and value ownership
 
 A local binding is visible after its initializer through the end of its

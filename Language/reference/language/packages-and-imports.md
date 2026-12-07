@@ -16,6 +16,9 @@ Package loading is directory-based.
 - M0 namespace-style calls are exactly two segments (`Namespace.Function(...)`).
 - M0 has no wildcard imports and no `using static`.
 - One directory corresponds to one package name.
+- [Package-level `let` bindings](variables-and-values.md#package-level-bindings)
+  are visible across the declaring package. This form does not export values
+  through package-qualified syntax.
 - Source files in one package directory must declare the same package name.
 - Imports resolve through one canonical resolver used by `.oct` and `.octest`.
 - Resolver search order is deterministic:

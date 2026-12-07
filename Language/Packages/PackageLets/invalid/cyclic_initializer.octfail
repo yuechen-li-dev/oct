@@ -1,0 +1,8 @@
+expect error: "cyclic initializer: First -> Second -> First"
+
+package Main
+
+let First = Second
+let Second = First
+
+fn Main() -> Int { return 0 }

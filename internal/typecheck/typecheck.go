@@ -273,11 +273,30 @@ func CheckProgram(program project.Program) error {
 		packageCheckers[name] = chk
 	}
 
-	for name, pkg := range program.Packages {
+	resolvedLets := make(map[string]map[string]ast.Expr)
+	packageNames := make([]string, 0, len(program.Packages))
+	for name := range program.Packages {
+		packageNames = append(packageNames, name)
+	}
+	slices.Sort(packageNames)
+	for _, name := range packageNames {
+		pkg := program.Packages[name]
 		file := ast.File{Package: name, Imports: pkg.Imports, Concepts: pkg.Concepts, Records: pkg.Records, Enums: pkg.Enums, Functions: pkg.Functions, Flows: pkg.Flows}
 		chk := packageCheckers[name]
+		var err error
+		chk.packageScope, resolvedLets[name], err = chk.checkPackageLets(pkg.Lets, pkg.Imports)
+		if err != nil {
+			return err
+		}
 		if err := chk.checkPackageFunctions(file); err != nil {
 			return err
+		}
+	}
+	for name, values := range resolvedLets {
+		if len(values) > 0 {
+			pkg := program.Packages[name]
+			pkg.LetValues = values
+			program.Packages[name] = pkg
 		}
 	}
 	return nil
@@ -375,6 +394,7 @@ type checker struct {
 	refinements      map[string]refinementInfo
 	typeNames        map[string]struct{}
 	options          map[string]Type // every option type this checker has formed, by name; see option.go
+	packageScope     *scope
 	// program is every package of the program, imported by the checked
 	// package or not. Only the check of a Json call uses it: the type it
 	// reads is followed into every package it reaches.
@@ -452,6 +472,9 @@ func (s *scope) lookupConstant(name string) (constantValue, bool) {
 		if ok {
 			return value, true
 		}
+		if _, bound := current.values[name]; bound {
+			return constantValue{}, false
+		}
 		if current.expired[name] {
 			return constantValue{}, false
 		}
@@ -460,6 +483,7 @@ func (s *scope) lookupConstant(name string) (constantValue, bool) {
 }
 
 func (s *scope) define(name string, valueType Type, mutable bool) {
+	delete(s.constants, name)
 	s.values[name] = binding{valueType: valueType, mutable: mutable}
 }
 
@@ -488,6 +512,11 @@ func (c checker) checkFile(file ast.File) error {
 		return err
 	}
 	if err := c.registerFunctionSignatures(file); err != nil {
+		return err
+	}
+	var err error
+	c.packageScope, _, err = c.checkPackageLets(file.Lets, file.Imports)
+	if err != nil {
 		return err
 	}
 	return c.checkPackageFunctions(file)
@@ -862,7 +891,7 @@ func (c checker) checkFunction(function ast.FunctionDecl) error {
 			}
 		}
 	}
-	functionScope := newScope(nil)
+	functionScope := newScope(c.packageScope)
 	for i, parameter := range function.Parameters {
 		functionScope.define(parameter.Name, signature.parameters[i], false)
 	}
@@ -906,7 +935,7 @@ func (c checker) checkFlow(flow ast.FlowDecl) error {
 		return fmt.Errorf("flow %s: entry state must be the first declared state", flow.Name)
 	}
 
-	flowScope := newScope(nil)
+	flowScope := newScope(c.packageScope)
 	for i, parameter := range flow.Parameters {
 		if parameter.Name == "board" && len(flow.Board) > 0 {
 			return fmt.Errorf("flow %s: parameter name 'board' conflicts with flow board declaration", flow.Name)
@@ -1193,41 +1222,14 @@ func calleeEndsWithIdentifier(expr ast.Expr, target string) bool {
 func (c checker) checkStmt(scope *scope, stmt ast.Stmt, ctx functionContext) (bool, error) {
 	switch node := stmt.(type) {
 	case ast.LetStmt:
-		var expected *Type
-		if node.TypeHint != nil {
-			resolved, resolveErr := c.resolveNonReturnType(*node.TypeHint)
-			if resolveErr != nil {
-				return false, fmt.Errorf("function %s: let %s: %w", ctx.name, node.Name, resolveErr)
-			}
-			resolved = localUIType(resolved, ctx)
-			expected = &resolved
-		}
-		valueType, err := c.checkExprWithExpected(scope, node.Value, ctx, expected)
+		valueType, err := c.checkLetValue(scope, node, ctx)
 		if err != nil {
 			return false, fmt.Errorf("function %s: let %s: %w", ctx.name, node.Name, err)
 		}
-		if valueType.Fallible {
-			return false, fmt.Errorf("function %s: let %s: %s", ctx.name, node.Name, unhandledFallibleMessage(node.Value))
-		}
-		if valueType.ValueType.Base == BaseTypeVoid {
-			return false, fmt.Errorf("function %s: let %s: Void result cannot be used as a value", ctx.name, node.Name)
-		}
-		if expected != nil {
-			if !isAssignable(valueType.ValueType, *expected) {
-				if !c.isRefinedExpected(*expected) {
-					return false, fmt.Errorf("function %s: let %s: expected %s, got %s", ctx.name, node.Name, *expected, valueType.ValueType)
-				}
-				if err := c.admitRefined(scope, node.Value, valueType.ValueType, *expected); err != nil {
-					return false, fmt.Errorf("function %s: let %s: %w", ctx.name, node.Name, err)
-				}
-			}
-		}
-		if expected != nil {
-			valueType.ValueType = *expected
-		}
-		scope.define(node.Name, valueType.ValueType, false)
-		if constant, ok := evalConstantExpr(scope, node.Value); ok {
-			scope.defineConstant(node.Name, constant)
+		constant, known := c.evalConstantExpr(scope, node.Value)
+		scope.define(node.Name, valueType, false)
+		if known {
+			scope.defineConstant(node.Name, conformConstant(constant, valueType))
 		}
 		return false, nil
 	case ast.VarStmt:
@@ -1467,7 +1469,7 @@ func (c checker) checkStmt(scope *scope, stmt ast.Stmt, ctx functionContext) (bo
 		}
 		if call, ok := node.Value.(ast.CallExpr); ok {
 			if callee, direct := flattenDirectCallName(call.Callee); direct && callee == "Require" {
-				condition, evaluable := evalConstantExpr(scope, call.Arguments[0])
+				condition, evaluable := c.evalConstantExpr(scope, call.Arguments[0])
 				location := ctx.sourcePath
 				if location == "" {
 					location = "<source>"
@@ -1478,7 +1480,7 @@ func (c checker) checkStmt(scope *scope, stmt ast.Stmt, ctx functionContext) (bo
 				}
 				message := ""
 				if len(call.Arguments) == 2 {
-					m, ok := evalConstantExpr(scope, call.Arguments[1])
+					m, ok := c.evalConstantExpr(scope, call.Arguments[1])
 					if !ok || m.kind != constantString {
 						return false, fmt.Errorf("%s: requirement explanation must be a compile-time String", location)
 					}
@@ -2271,7 +2273,7 @@ func (c checker) checkExprWithExpected(scope *scope, expr ast.Expr, ctx function
 
 func (c checker) checkFunctionExpr(outer *scope, expr ast.FunctionExpr, parent functionContext) (ExprType, error) {
 	parameters := make([]Type, 0, len(expr.Parameters))
-	bodyScope := newScope(nil)
+	bodyScope := newScope(c.packageScope)
 	parameterNames := make(map[string]struct{}, len(expr.Parameters))
 	for _, parameter := range expr.Parameters {
 		if _, exists := parameterNames[parameter.Name]; exists {
@@ -2742,6 +2744,7 @@ const (
 	constantFloat
 	constantString
 	constantArray
+	constantRecord
 )
 
 type constantValue struct {
@@ -2751,22 +2754,22 @@ type constantValue struct {
 	real    float64
 	text    string
 	length  int
+	dim     dimension.Dimension
+	fields  map[string]constantValue
 }
 
 // evalConstantExpr is deliberately a small proof evaluator, not a second Oct
-// runtime. It accepts literals, immutable constant bindings, Boolean/integer
-// operators, and Len over statically shaped array literals. All other ordinary
-// Oct expressions are rejected as non-evaluable requirements.
-func evalConstantExpr(scope *scope, expr ast.Expr) (constantValue, bool) {
+// runtime. Its callers type check before evaluating.
+func (c checker) evalConstantExpr(scope *scope, expr ast.Expr) (constantValue, bool) {
 	switch node := expr.(type) {
 	case ast.BoolLiteral:
 		return constantValue{kind: constantBool, boolean: node.Value}, true
 	case ast.IntegerLiteral:
 		value, err := strconv.ParseInt(node.Value, 10, 64)
-		return constantValue{kind: constantInt, integer: value}, err == nil
+		return constantValue{kind: constantInt, integer: value, dim: node.Dimension}, err == nil
 	case ast.FloatLiteral:
 		value, err := strconv.ParseFloat(node.Value, 64)
-		return constantValue{kind: constantFloat, real: value}, err == nil
+		return constantValue{kind: constantFloat, real: value, dim: node.Dimension}, err == nil
 	case ast.StringLiteralExpr:
 		return constantValue{kind: constantString, text: node.Value}, true
 	case ast.ArrayLiteralExpr:
@@ -2777,10 +2780,31 @@ func evalConstantExpr(scope *scope, expr ast.Expr) (constantValue, bool) {
 		return constantValue{kind: constantArray, length: int(length)}, true
 	case ast.IdentifierExpr:
 		return scope.lookupConstant(node.Name)
+	case ast.RecordLiteralExpr:
+		record, ok := c.lookupRecord(node.TypeName)
+		if !ok || record.isTable {
+			return constantValue{}, false
+		}
+		fields := make(map[string]constantValue, len(node.Fields))
+		for _, field := range node.Fields {
+			value, known := c.evalConstantExpr(scope, field.Value)
+			if !known {
+				return constantValue{}, false
+			}
+			fields[field.Name] = conformConstant(value, record.fields[field.Name])
+		}
+		return constantValue{kind: constantRecord, fields: fields}, true
+	case ast.FieldAccessExpr:
+		target, ok := c.evalConstantExpr(scope, node.Target)
+		if !ok || target.kind != constantRecord {
+			return constantValue{}, false
+		}
+		field, found := target.fields[node.Field]
+		return field, found
 	case ast.ParenExpr:
-		return evalConstantExpr(scope, node.Inner)
+		return c.evalConstantExpr(scope, node.Inner)
 	case ast.UnaryExpr:
-		value, ok := evalConstantExpr(scope, node.Operand)
+		value, ok := c.evalConstantExpr(scope, node.Operand)
 		if !ok {
 			return constantValue{}, false
 		}
@@ -2792,18 +2816,18 @@ func evalConstantExpr(scope *scope, expr ast.Expr) (constantValue, bool) {
 			return constantValue{kind: constantBool, boolean: !value.boolean}, true
 		case "-":
 			if value.kind == constantFloat {
-				return constantValue{kind: constantFloat, real: -value.real}, true
+				return constantValue{kind: constantFloat, real: -value.real, dim: value.dim}, true
 			}
 			if value.kind != constantInt {
 				return constantValue{}, false
 			}
-			return constantValue{kind: constantInt, integer: -value.integer}, true
+			return constantValue{kind: constantInt, integer: -value.integer, dim: value.dim}, true
 		default:
 			return constantValue{}, false
 		}
 	case ast.BinaryExpr:
-		left, leftOK := evalConstantExpr(scope, node.Left)
-		right, rightOK := evalConstantExpr(scope, node.Right)
+		left, leftOK := c.evalConstantExpr(scope, node.Left)
+		right, rightOK := c.evalConstantExpr(scope, node.Right)
 		if !leftOK || !rightOK {
 			return constantValue{}, false
 		}
@@ -2819,21 +2843,37 @@ func evalConstantExpr(scope *scope, expr ast.Expr) (constantValue, bool) {
 				return constantValue{kind: constantBool, boolean: left.boolean != right.boolean}, true
 			}
 		}
+		resultDim := left.dim
+		switch node.Operator {
+		case "*":
+			resultDim = left.dim.Multiply(right.dim)
+		case "/":
+			resultDim = left.dim.Divide(right.dim)
+			if !resultDim.IsDimensionless() && left.kind == constantInt && right.kind == constantInt {
+				left = conformConstant(left, Type{Base: BaseTypeFloat})
+			}
+		}
 		if left.kind == constantInt && right.kind == constantInt {
 			switch node.Operator {
 			case "+":
-				return constantValue{kind: constantInt, integer: left.integer + right.integer}, true
+				return constantValue{kind: constantInt, integer: left.integer + right.integer, dim: resultDim}, true
 			case "-":
-				return constantValue{kind: constantInt, integer: left.integer - right.integer}, true
+				return constantValue{kind: constantInt, integer: left.integer - right.integer, dim: resultDim}, true
 			case "*":
-				return constantValue{kind: constantInt, integer: left.integer * right.integer}, true
+				return constantValue{kind: constantInt, integer: left.integer * right.integer, dim: resultDim}, true
 			case "/":
 				if right.integer != 0 {
-					return constantValue{kind: constantInt, integer: left.integer / right.integer}, true
+					return constantValue{kind: constantInt, integer: left.integer / right.integer, dim: resultDim}, true
 				}
 			case "%":
 				if right.integer != 0 {
-					return constantValue{kind: constantInt, integer: left.integer % right.integer}, true
+					remainder := left.integer % right.integer
+					if remainder < 0 && right.integer > 0 {
+						remainder += right.integer
+					} else if remainder < 0 {
+						remainder -= right.integer
+					}
+					return constantValue{kind: constantInt, integer: remainder}, true
 				}
 			case "==":
 				return constantValue{kind: constantBool, boolean: left.integer == right.integer}, true
@@ -2859,14 +2899,14 @@ func evalConstantExpr(scope *scope, expr ast.Expr) (constantValue, bool) {
 			}
 			switch node.Operator {
 			case "+":
-				return constantValue{kind: constantFloat, real: leftReal + rightReal}, true
+				return constantValue{kind: constantFloat, real: leftReal + rightReal, dim: resultDim}, true
 			case "-":
-				return constantValue{kind: constantFloat, real: leftReal - rightReal}, true
+				return constantValue{kind: constantFloat, real: leftReal - rightReal, dim: resultDim}, true
 			case "*":
-				return constantValue{kind: constantFloat, real: leftReal * rightReal}, true
+				return constantValue{kind: constantFloat, real: leftReal * rightReal, dim: resultDim}, true
 			case "/":
 				if rightReal != 0 {
-					return constantValue{kind: constantFloat, real: leftReal / rightReal}, true
+					return constantValue{kind: constantFloat, real: leftReal / rightReal, dim: resultDim}, true
 				}
 			case "==":
 				return constantValue{kind: constantBool, boolean: leftReal == rightReal}, true
@@ -2898,7 +2938,7 @@ func evalConstantExpr(scope *scope, expr ast.Expr) (constantValue, bool) {
 		if !ok || callee != "Len" || len(node.Arguments) != 1 {
 			return constantValue{}, false
 		}
-		value, ok := evalConstantExpr(scope, node.Arguments[0])
+		value, ok := c.evalConstantExpr(scope, node.Arguments[0])
 		if !ok || value.kind != constantArray {
 			return constantValue{}, false
 		}
@@ -2923,6 +2963,8 @@ func formatRequirementExpr(expr ast.Expr) string {
 		return strconv.Quote(node.Value)
 	case ast.IdentifierExpr:
 		return node.Name
+	case ast.FieldAccessExpr:
+		return formatRequirementExpr(node.Target) + "." + node.Field
 	case ast.ParenExpr:
 		return "(" + formatRequirementExpr(node.Inner) + ")"
 	case ast.UnaryExpr:
@@ -3725,11 +3767,11 @@ func (c checker) checkFunctionCallArguments(displayName string, signature functi
 	if strings.HasPrefix(displayName, "__oct_refine_") && len(arguments) == 1 {
 		conceptName := strings.TrimPrefix(displayName, "__oct_refine_")
 		if refinement, ok := c.refinements[conceptName]; ok {
-			if candidate, known := evalConstantExpr(scope, arguments[0]); known {
+			if candidate, known := c.evalConstantExpr(scope, arguments[0]); known {
 				proofScope := newScope(scope)
 				proofScope.defineConstant("Self", candidate)
 				for _, requirement := range refinement.requirements {
-					result, evaluable := evalConstantExpr(proofScope, requirement.Condition)
+					result, evaluable := c.evalConstantExpr(proofScope, requirement.Condition)
 					if evaluable && result.kind == constantBool && !result.boolean {
 						explanation := requirement.Explanation
 						if explanation == "" {
@@ -8448,14 +8490,14 @@ func (c checker) admitRefined(scope *scope, expr ast.Expr, actual Type, expected
 	if !isAssignable(actual, refinement.base) || actual.Name != "" {
 		return fmt.Errorf("expected %s, got %s", expected, actual)
 	}
-	candidate, known := evalConstantExpr(scope, expr)
+	candidate, known := c.evalConstantExpr(scope, expr)
 	if !known {
 		return fmt.Errorf("implicit base-to-refined conversion from %s to %s is not allowed because membership is unproven; use %s(value)? (or !/match) for explicit checked construction", actual, expected, expected.Name)
 	}
 	proofScope := newScope(scope)
 	proofScope.defineConstant("Self", candidate)
 	for _, requirement := range refinement.requirements {
-		result, evaluable := evalConstantExpr(proofScope, requirement.Condition)
+		result, evaluable := c.evalConstantExpr(proofScope, requirement.Condition)
 		if !evaluable || result.kind != constantBool {
 			return fmt.Errorf("construction of refined concept %s from %s is not provable by the bounded evaluator; use %s(value)? for explicit checked construction", expected.Name, formatRequirementExpr(expr), expected.Name)
 		}

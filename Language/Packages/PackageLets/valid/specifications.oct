@@ -1,0 +1,23 @@
+package Main
+
+concept Frontend {
+    Bandwidth: Float<Hz>
+}
+
+concept RadioProfile {
+    Frontend: Frontend
+    Samples: Int
+}
+
+let ReducedBandwidth = DefaultRadio.Frontend.Bandwidth / 2.0
+let DefaultRadio = RadioProfile {
+    Frontend: Frontend { Bandwidth: 56000000Hz }
+    Samples: SampleCount
+}
+let SampleCount = 64
+let RatioInput: Float = 7
+let Ratio = RatioInput / 2
+let Length = 5m / 2
+let Remainder = -3 % 2
+let Label = "radio" + "-spec"
+let NegativeZero = -0.0

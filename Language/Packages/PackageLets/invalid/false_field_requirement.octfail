@@ -1,0 +1,13 @@
+expect error: "compile-time requirement failed in Main: samples must fit (condition: Default.Samples <= 2)"
+
+package Main
+
+concept Configuration {
+    Samples: Int
+}
+let Default = Configuration { Samples: 3 }
+
+fn Main() -> Int {
+    Require(Default.Samples <= 2, "samples must fit")
+    return 0
+}

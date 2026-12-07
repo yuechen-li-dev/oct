@@ -1,0 +1,83 @@
+package Main
+
+[Fact]
+fn ProtectThePlanBeforeSeekingSpectrum() -> Void {
+    let split = ChooseSplit(true, 1218000000.0Hz)
+    Assert.True(split.Enabled, "two bands fit the verified 1218 MHz profile")
+    Assert.True(split.ForwardLow >= 1218000000.0Hz + GuardToPlant, "guard at DOCSIS edge")
+    Assert.True(split.ReverseLow >= split.ForwardLow + ChannelWidth + GuardBetweenLanes, "FDD guard")
+    Assert.True(split.ReverseLow + ChannelWidth <= PathLimit, "inside modeled plant passband")
+    Assert.True(2.0 * B200mini.SampleRate <= B200miniMaxSampleRate, "inside documented shared sample budget")
+    Assert.False(ChooseSplit(true, 1400000000.0Hz).Enabled, "one usable direction is not full duplex")
+    Assert.False(ChooseSplit(true, 1794000000.0Hz).Enabled, "no pair inside an extended plant profile")
+    Assert.False(ChooseSplit(false, 1218000000.0Hz).Enabled, "unknown plan is never authorized")
+}
+
+[Fact]
+fn FullDuplexUsesBothLanesAndFailsClosed() -> Void {
+    let clear = Traffic { Kind: Incumbent.Absent Start: 0.0 End: 1.0 }
+    let continuous = clear with { Kind: Incumbent.Continuous }
+    let active = RunTrace(EmptyTotals(), Policy.Protected, true, clear, clear, 101, 100)
+    let muted = RunTrace(EmptyTotals(), Policy.Protected, false, continuous, continuous, 101, 100)
+    Assert.Equal(200, active.Attempts, "each slot carries two independent packets")
+    Assert.Equal(100, active.BothDelivered, "both lanes deliver concurrently")
+    Assert.Equal(0, active.ClashTicks, "no overlap in clean authorized bands")
+    Assert.Equal(0, muted.Attempts, "no traffic when no pair is authorized")
+    Assert.Equal(0, muted.ClashTicks, "no overlap even with incumbents always busy")
+    Assert.Near(117.504, PayloadRate(8.0) / MHz, 0.000001, "per-direction payload Mbps with overhead")
+}
+
+[Fact]
+fn ClearAtSenseDoesNotMeanClearForThePacket() -> Void {
+    let sensors = MakeSensors(Random.Seeded(47))
+    let arrival = Slot { BusyAtSense: false BusyTicks: 1 BusyAtEnd: true }
+    let departure = Slot { BusyAtSense: true BusyTicks: 0 BusyAtEnd: false }
+    Assert.True(Permit(Policy.PerfectSense, false, arrival, sensors, 0), "CCA cannot see future starts")
+    Assert.False(Permit(Policy.Oracle, false, arrival, sensors, 0), "forecast prevents co-channel overlap")
+    Assert.False(Permit(Policy.PerfectSense, false, departure, sensors, 0), "CCA also misses subsequent gaps")
+    Assert.True(Permit(Policy.Oracle, false, departure, sensors, 0), "oracle knows the entire payload interval")
+}
+
+[Fact]
+fn BurstOracleMatchesStationaryMarkovPrediction() -> Void {
+    let p = Traffic { Kind: Incumbent.Bursty Start: 0.20 End: 0.08 }
+    let slots = 10000
+    let oracle = RunTrace(EmptyTotals(), Policy.Oracle, false, p, p, 45887, slots)
+    let sense = RunTrace(EmptyTotals(), Policy.PerfectSense, false, p, p, 45887, slots)
+    let available = p.End / (p.Start + p.End) * Pow(1.0 - p.Start, Float(DataTicks - 1))
+    Assert.Near(available, Float(oracle.Attempts) / (2.0 * Float(slots)), 0.006, "analytic quiet-window probability")
+    Assert.Equal(0, oracle.ClashPackets, "oracle never attempts an occupied slot")
+    Assert.True(sense.ClashPackets > 0, "ideal instant detection cannot avoid arrivals inside the interval")
+    Assert.Equal(oracle.Attempts, oracle.DeliveredA + oracle.DeliveredB, "all oracle packets delivered")
+    Assert.True(oracle.Attempts > sense.DeliveredA + sense.DeliveredB, "oracle also uses safe busy-to-idle slots")
+}
+
+[Fact]
+fn X440SharedSpectrumRemainsTheBottleneck() -> Void {
+    let edge = 1218000000.0Hz
+    let plan = SharedWidebandSplit(true, edge)
+    Assert.Equal(138500000.0Hz, plan.Width, "symmetric width after both guard allocations")
+    Assert.Equal(edge + GuardToPlant, plan.ForwardLow, "maintains the plant guard")
+    Assert.Equal(plan.ForwardLow + plan.Width + GuardBetweenLanes, plan.ReverseLow, "maintains the FDD guard")
+    Assert.Equal(PathLimit, plan.ReverseLow + plan.Width, "widest symmetric pair fills the available window")
+    Assert.Near(678.096, PayloadRateForWidth(plan.Width, 8.0) / MHz, 0.000001, "modeled shared payload Mbps each way")
+    Assert.True(PayloadRateForWidth(plan.Width, 12.0) < Target, "even the 4096-QAM shared-case budget falls short")
+    Assert.Equal(0.0Hz, SharedWidebandSplit(true, 1794000000.0Hz).Width, "extended protection mutes both lanes")
+    Assert.Equal(0.0Hz, SharedWidebandSplit(false, edge).Width, "an unknown plan mutes both lanes")
+}
+
+[Fact]
+fn X440IsolatedFddFitsTheHardwareEnvelope() -> Void {
+    let plan = X440BenchSplit()
+    let clear = Traffic { Kind: Incumbent.Absent Start: 0.0 End: 1.0 }
+    let result = RunTrace(EmptyTotals(), Policy.Protected, plan.Width > 0.0Hz, clear, clear, 101, 100)
+    Assert.Equal(600000000.0Hz, plan.Width, "600 MHz per direction inside the selected IQ passband")
+    Assert.True(plan.Width <= X440UsableWidth, "within usable bandwidth at the selected sample rate")
+    Assert.True(plan.ReverseLow + plan.Width <= 0.5 * X440ConverterRate, "inside the first Nyquist zone")
+    Assert.True(X440IqWireRate < X440HostRate, "full-duplex Ethernet has headroom in each direction")
+    Assert.Equal(100, result.BothDelivered, "both directions run concurrently")
+    Assert.Near(2937.6, PayloadRateForWidth(plan.Width, 8.0) / MHz, 0.000001, "modeled 256-QAM payload Mbps each way")
+    Assert.True(PayloadRateForWidth(plan.Width, 6.0) < Target, "falling back to 64-QAM misses the target")
+    Assert.Equal(0.0Hz, ChooseWidebandSplit(true, plan.ForwardLow, PathLimit, 900000000.0Hz).Width,
+        "a requested width beyond the usable IQ passband mutes the plan")
+}

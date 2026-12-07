@@ -1,0 +1,44 @@
+package Main
+
+let ReferenceBandwidth = DefaultRadio.Frontend.Bandwidth
+
+[Fact]
+fn RecordsAndFieldsAreCompileTimeValues() -> Void {
+    Require(DefaultRadio.Samples == 64)
+    Require(ReferenceBandwidth == 56000000.0Hz)
+    Require(ReducedBandwidth == 28000000.0Hz)
+    Require(Ratio == 3.5 and Length == 2.5m)
+    Require(Remainder == 1)
+    Require(true, Label)
+    let profile = DefaultRadio
+    Assert.Equal(56000000.0Hz, profile.Frontend.Bandwidth, "sibling file value keeps its type and units")
+    Assert.Equal(28000000.0Hz, ReducedBandwidth, "forward references and field arithmetic")
+    Assert.Equal(3.5, Ratio, "declared Int-to-Float admission precedes division")
+    Assert.Equal(2.5m, Length, "a dimensioned integer division yields a Float")
+    Assert.Equal(1, Remainder, "compile-time arithmetic uses Euclidean modulo")
+    Assert.Equal("radio-spec", Label, "string concatenation")
+    Assert.True(Atan2(NegativeZero, -1.0) < 0.0, "materialization preserves signed zero")
+}
+
+[Fact]
+fn PackageValuesUseLexicalScope() -> Void {
+    let readPackageValue = fn() -> Int { return SampleCount }
+    let SampleCount = SampleCount + 1
+    Require(SampleCount == 65)
+    Assert.Equal(64, readPackageValue(), "a package value needs no capture")
+    Assert.Equal(65, SampleCount, "local binding shadows after its initializer")
+}
+
+flow ReadPackageValue() yields Int -> Void {
+    state Read {
+        yield DefaultRadio.Samples
+        goto Read
+    }
+}
+
+[Fact]
+fn PackageValuesAreVisibleInsideFlowStates() -> Void {
+    let reader = ReadPackageValue()
+    Step(reader)
+    Assert.Equal(64, Yielded(reader)!, "flow sees the package binding")
+}

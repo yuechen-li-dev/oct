@@ -30,6 +30,10 @@ func emitGoValue(value MIRValue) (string, error) {
 		if isFloatScalarTypeString(v.Type) {
 			// A call is a typed value, unlike a Go constant conversion. Each
 			// operand rounds to float64 before Go performs arithmetic.
+			if v.Value == "-0" || v.Value == "-0.0" {
+				// Go constants have no signed zero. Negate the typed value.
+				return "(-__octFloatLiteral(0.0))", nil
+			}
 			return "__octFloatLiteral(" + v.Value + ")", nil
 		}
 		return v.Value, nil
