@@ -376,7 +376,7 @@ fn LinearUtilityModelIdentity(weights: Float[], bias: Float, normalization: Util
 fn FitLinearUtility(evidence: UtilityObservations, options: LinearUtilityFitOptions) -> LinearUtilityModel ! Error {
     let _valid = ValidateUtilityEvidence(evidence, options)?
     let normalization = FitUtilityNormalization(evidence, options)?
-    let coefficients = FitLinearUtilityCoefficients(evidence, options, normalization, 0 - 1)?
+    let coefficients = FitLinearUtilityCoefficients(evidence, options, normalization, -1)?
     let featureCount = Len(options.FeatureNames)
     var weights = [coefficients[0]]
     for i in 1..featureCount { weights = Append(weights, coefficients[i]) }

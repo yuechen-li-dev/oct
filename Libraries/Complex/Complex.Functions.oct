@@ -18,7 +18,7 @@ fn ComplexCos(z: Complex) -> Complex {
     let y = Imag(z)
 
     let realPart = Cos(x) * Cosh(y)
-    let imagPart = (0.0 - 1.0) * Sin(x) * Sinh(y)
+    let imagPart = -1.0 * Sin(x) * Sinh(y)
     return Complex(realPart, imagPart)
 }
 

@@ -74,19 +74,19 @@ fn ShadowingComposesWithPathLossAndReceivedPower() -> Void {
     let plusThreeDbLoss = ApplyShadowingToPathLoss(baseLoss, 3.0)
     Assert.True(plusThreeDbLoss > baseLoss, "+3 dB shadowing should increase path loss")
 
-    let minusThreeDbLoss = ApplyShadowingToPathLoss(baseLoss, 0.0 - 3.0)
+    let minusThreeDbLoss = ApplyShadowingToPathLoss(baseLoss, -3.0)
     Assert.True(minusThreeDbLoss < baseLoss, "-3 dB shadowing should decrease path loss")
 
     let rx = 1.0kg*m^2/s^3
     let rxPlusThreeDb = ApplyShadowingToReceivedPower(rx, 3.0)
-    let rxMinusThreeDb = ApplyShadowingToReceivedPower(rx, 0.0 - 3.0)
+    let rxMinusThreeDb = ApplyShadowingToReceivedPower(rx, -3.0)
     Assert.True(rxPlusThreeDb < rx, "+3 dB shadowing should reduce received power")
     Assert.True(rxMinusThreeDb > rx, "-3 dB shadowing should increase received power")
 }
 
 [Fact]
 fn ShadowingSeriesHelpersPreserveShapeAndElementwiseBehavior() -> Void {
-    let shadowingDb = [0.0, 3.0, 0.0 - 3.0]
+    let shadowingDb = [0.0, 3.0, -3.0]
     let linear = ShadowingLinearFromDbSeries(shadowingDb)
     Assert.Equal(3, Len(linear), "shadowing linear series shape")
     Assert.Near(1.0, linear[0], 0.000001, "0 dB is unity")

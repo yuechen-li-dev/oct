@@ -443,7 +443,7 @@ fn LUDeterminant(factorization: LUFactorization) -> Float ! Error {
     var sign = 1.0
     var swap = 0
     while swap < factorization.SwapCount {
-        sign = 0.0 - sign
+        sign = -sign
         swap = swap + 1
     }
 

@@ -39,5 +39,5 @@ fn PIDUpdateDerivativeRespondsToErrorChange() -> Void {
 fn PIDUpdateRejectsNonPositiveDt() -> Void {
     Assert.Error(PIDUpdate(1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0), "pid update must reject dt <= 0")
 
-    Assert.Error(PIDUpdate(1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0 - 0.1), "pid update must reject negative dt")
+    Assert.Error(PIDUpdate(1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, -0.1), "pid update must reject negative dt")
 }

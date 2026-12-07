@@ -220,7 +220,7 @@ fn InvariantsAreRotationallyInvariant() -> Void {
 
     // Rotate by 45 degrees: Q = [[c, -s][s, c]], c=s=1/sqrt(2)
     let c = 1.0 / Sqrt(2.0)
-    let Q = matrix[[c, (0.0 - c)] [c, c]]
+    let Q = matrix[[c, (-c)] [c, c]]
     let i = Idx("i")
     let j = Idx("j")
     let k = Idx("k")
@@ -275,7 +275,7 @@ fn LinearIsotropicStress2DMatchesLambdaMuSkeleton() -> Void {
     // tr(eps) = 0.005, sigma = 100*0.005*I + 100*eps
     // sigma00 = 0.5 + 100*0.01 = 1.5, sigma11 = 0.5 + 100*(-0.005) = 0
     // sigma01 = 100*0.02 = 2.0
-    let eps = matrix[[0.01, 0.02] [0.02, (0.0 - 0.005)]]
+    let eps = matrix[[0.01, 0.02] [0.02, -0.005]]
     let sigma = LinearIsotropicStress2D(eps, 100.0, 50.0)
     Assert.Near(1.5, sigma[0, 0], 0.000001, "sigma00")
     Assert.Near(2.0, sigma[0, 1], 0.000001, "sigma01")

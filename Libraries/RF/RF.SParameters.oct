@@ -49,12 +49,12 @@ fn PhaseDegrees(z: Complex) -> Float {
 
 /// Return loss in dB from S11 using RL = -20*log10(|S11|).
 fn ReturnLossDbFromS11(s11: Complex) -> Float {
-    return 0.0 - MagnitudeDb(s11)
+    return -MagnitudeDb(s11)
 }
 
 /// Insertion loss in dB from S21 using IL = -20*log10(|S21|).
 fn InsertionLossDbFromS21(s21: Complex) -> Float {
-    return 0.0 - MagnitudeDb(s21)
+    return -MagnitudeDb(s21)
 }
 
 fn InterpolateTraceAtFrequency(frequencies: Float<Hz>[], trace: Complex[], f: Float<Hz>) -> Complex ! Error {

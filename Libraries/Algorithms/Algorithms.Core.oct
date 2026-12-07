@@ -125,8 +125,8 @@ fn BinarySearch(sorted: Int[], target: Int) -> Int {
 /// Euclid's algorithm returns the non-negative greatest common divisor.
 /// GCD(0, 0) is defined as 0, matching the useful algebraic convention.
 fn GCD(a: Int, b: Int) -> Int {
-    var x = if a < 0 { 0 - a } else { a }
-    var y = if b < 0 { 0 - b } else { b }
+    var x = if a < 0 { -a } else { a }
+    var y = if b < 0 { -b } else { b }
     while y != 0 {
         let remainder = x % y
         x = y
@@ -143,7 +143,7 @@ fn LCM(a: Int, b: Int) -> Int {
     }
     let gcd = GCD(a, b)
     let product = (a / gcd) * b
-    return if product < 0 { 0 - product } else { product }
+    return if product < 0 { -product } else { product }
 }
 
 /// Trial-division primality test using divisors through sqrt(n).

@@ -17,7 +17,7 @@ fn NormalPdf(x: Float, mean: Float, sigma: PositiveDistributionScale) -> Float {
 
     let z = (x - mean) / sigma
     let norm = sigma * Sqrt(2.0 * Pi())
-    return Exp((0.0 - 0.5) * z * z) / norm
+    return Exp(-0.5 * z * z) / norm
 }
 
 fn NormalCdf(x: Float, mean: Float, sigma: PositiveDistributionScale) -> Float {
@@ -60,7 +60,7 @@ fn ExponentialPdf(x: Float, lambda: PositiveDistributionScale) -> Float {
         return 0.0
     }
 
-    return lambda * Exp(0.0 - lambda * x)
+    return lambda * Exp(-lambda * x)
 }
 
 fn ExponentialCdf(x: Float, lambda: PositiveDistributionScale) -> Float {
@@ -68,7 +68,7 @@ fn ExponentialCdf(x: Float, lambda: PositiveDistributionScale) -> Float {
         return 0.0
     }
 
-    return 1.0 - Exp(0.0 - lambda * x)
+    return 1.0 - Exp(-lambda * x)
 }
 
 /// Bernoulli probability mass function for k in {0, 1}.
@@ -113,7 +113,7 @@ fn PoissonPmf(k: Int, lambda: PositiveDistributionScale) -> Float {
         return 0.0
     }
 
-    var probability = Exp(0.0 - lambda)
+    var probability = Exp(-lambda)
     for i in 1..k + 1 {
         probability = probability * lambda / Float(i)
     }
@@ -133,16 +133,16 @@ fn ErfApprox(value: Float) -> Float {
     // Abramowitz and Stegun 7.1.26 (deterministic approximation).
     let p = 0.3275911
     let a1 = 0.254829592
-    let a2 = 0.0 - 0.284496736
+    let a2 = -0.284496736
     let a3 = 1.421413741
-    let a4 = 0.0 - 1.453152027
+    let a4 = -1.453152027
     let a5 = 1.061405429
 
     let sign = SignFloat(value)
     let x = Abs(value)
     let t = 1.0 / (1.0 + p * x)
     let poly = (((((a5 * t + a4) * t + a3) * t + a2) * t + a1) * t)
-    let y = 1.0 - poly * Exp(0.0 - x * x)
+    let y = 1.0 - poly * Exp(-x * x)
 
     return sign * y
 }
@@ -153,7 +153,7 @@ fn SignFloat(value: Float) -> Float {
     }
 
     if value < 0.0 {
-        return 0.0 - 1.0
+        return -1.0
     }
 
     return 0.0

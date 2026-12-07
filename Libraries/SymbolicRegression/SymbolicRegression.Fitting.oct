@@ -179,8 +179,8 @@ fn AffineRationalCandidates(weights: Float[]) -> Feature[] {
                     for denomSecondary in 0..3 {
                         if denomPrimary != denomSecondary {
                             for w in 0..Len(weights) {
-                                lib = Append(lib, RationalOfUnaryAffinePair(UnaryFn.Sin, primary, secondary, weights[w], denomPrimary, denomSecondary, 0.0 - 1.0))
-                                lib = Append(lib, RationalOfUnaryAffinePair(UnaryFn.Cos, primary, secondary, weights[w], denomPrimary, denomSecondary, 0.0 - 1.0))
+                                lib = Append(lib, RationalOfUnaryAffinePair(UnaryFn.Sin, primary, secondary, weights[w], denomPrimary, denomSecondary, -1.0))
+                                lib = Append(lib, RationalOfUnaryAffinePair(UnaryFn.Cos, primary, secondary, weights[w], denomPrimary, denomSecondary, -1.0))
                             }
                         }
                     }

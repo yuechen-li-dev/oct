@@ -32,10 +32,10 @@ fn InvalidTappedDelayLineInputsReturnSentinelShape() -> Void {
     let mismatched = ApplyTappedDelayLinePowerSeries([1.0kg*m^2/s^3], [0], [1.0, 0.5])
     Assert.Equal(1, Len(mismatched), "mismatched delay/gain arrays are invalid")
 
-    let negativeDelay = ApplyTappedDelayLinePowerSeries([1.0kg*m^2/s^3], [0 - 1], [1.0])
+    let negativeDelay = ApplyTappedDelayLinePowerSeries([1.0kg*m^2/s^3], [-1], [1.0])
     Assert.Equal(1, Len(negativeDelay), "negative delays are invalid")
 
-    let negativeGain = ApplyTappedDelayLinePowerSeries([1.0kg*m^2/s^3], [0], [0.0 - 0.1])
+    let negativeGain = ApplyTappedDelayLinePowerSeries([1.0kg*m^2/s^3], [0], [-0.1])
     Assert.Equal(1, Len(negativeGain), "negative power gains are invalid")
 
 }

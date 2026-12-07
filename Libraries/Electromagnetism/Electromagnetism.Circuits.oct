@@ -73,5 +73,5 @@ fn RCDischargeVoltage(
     if elapsed < 0.0s or timeConstant <= 0.0s {
         return error("RC discharge requires elapsed >= 0 and time constant > 0")
     }
-    return initialVoltage * Exp(0.0 - elapsed / timeConstant)
+    return initialVoltage * Exp(-elapsed / timeConstant)
 }

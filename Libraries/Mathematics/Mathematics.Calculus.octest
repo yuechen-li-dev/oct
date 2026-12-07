@@ -14,7 +14,7 @@ fn DifferentiateCentralPolynomialCase() -> Void {
 fn DifferentiateCentralRejectsNonPositiveStep() -> Void {
     Assert.Error(DifferentiateCentral(f, 1.0, 0.0), "h = 0 must fail")
 
-    Assert.Error(DifferentiateCentral(f, 1.0, 0.0 - 0.1), "h < 0 must fail")
+    Assert.Error(DifferentiateCentral(f, 1.0, -0.1), "h < 0 must fail")
 }
 
 [Fact]
@@ -26,7 +26,7 @@ fn IntegrateTrapezoidalCoversCoreAndBoundPolicy() -> Void {
     Assert.Equal(0.0, zeroWidth, "a == b must return 0")
 
     let reversed = IntegrateTrapezoidal(f, 1.0, 0.0, 2000)!
-    Assert.Near(0.0 - forward, reversed, 0.000001, "a > b should return signed negative of reversed interval")
+    Assert.Near(-forward, reversed, 0.000001, "a > b should return signed negative of reversed interval")
 }
 
 [Fact]
@@ -43,7 +43,7 @@ fn IntegrateSimpsonCoreValidationAndBoundPolicy() -> Void {
     Assert.Equal(0.0, zeroWidth, "a == b must return 0")
 
     let reversed = IntegrateSimpson(f, 1.0, 0.0, 200)!
-    Assert.Near(0.0 - forward, reversed, 0.000001, "a > b should return signed negative of reversed interval")
+    Assert.Near(-forward, reversed, 0.000001, "a > b should return signed negative of reversed interval")
 
     Assert.Error(IntegrateSimpson(f, 0.0, 1.0, 3), "odd n must fail")
 

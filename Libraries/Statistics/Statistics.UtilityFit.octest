@@ -5,7 +5,7 @@ fn KnownLinearUtilityEvidence() -> UtilityObservations {
     return UtilityObservations {
         CaseName: ["id-0", "id-1", "id-2", "id-3", "id-4", "hold-0", "hold-1"]
         Features: [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [2.0, 1.0], [1.0, 2.0], [3.0, 1.0], [2.0, 3.0]]
-        Target: [1.0, 3.0, 0.0 - 2.0, 2.0, 0.0 - 3.0, 4.0, 0.0 - 4.0]
+        Target: [1.0, 3.0, -2.0, 2.0, -3.0, 4.0, -4.0]
         Importance: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
         IsHeldOut: [false, false, false, false, false, true, true]
     }
@@ -28,7 +28,7 @@ fn KnownLinearUtilityOptions() -> LinearUtilityFitOptions {
 fn LinearUtilityFitRecoversKnownWeightsAndBias() -> Void {
     let fit = FitLinearUtility(KnownLinearUtilityEvidence(), KnownLinearUtilityOptions())!
     Assert.Near(2.0, fit.Weights[0], 0.000001, "first learned coefficient")
-    Assert.Near(0.0 - 3.0, fit.Weights[1], 0.000001, "second learned coefficient")
+    Assert.Near(-3.0, fit.Weights[1], 0.000001, "second learned coefficient")
     Assert.Near(1.0, fit.Bias, 0.000001, "learned bias")
     Assert.Equal(5, fit.Training.Rows, "identification rows")
     Assert.Equal(2, fit.HeldOut.Rows, "held-out rows")
@@ -61,7 +61,7 @@ fn LinearUtilityScoringPinsNamesOrderContributionsAndQuantization() -> Void {
     let breakdown = BreakdownLinearUtilityScore(features, fit)!
     Assert.Near(4.0, score, 0.000001, "exact learned score")
     Assert.Near(6.0, breakdown.Contributions[0], 0.000001, "latency contribution")
-    Assert.Near(0.0 - 3.0, breakdown.Contributions[1], 0.000001, "risk contribution")
+    Assert.Near(-3.0, breakdown.Contributions[1], 0.000001, "risk contribution")
     Assert.Equal(400, QuantizeLinearUtilityScore(score, 100.0)!, "explicit Float to Int bridge")
     Assert.Error(ScoreLinearUtility(UtilityFeatureVector { Names: ["AccuracyRisk", "Latency"] Values: [1.0, 3.0] }, fit), "reordered names must be rejected")
 }
@@ -141,7 +141,7 @@ fn LinearUtilityRejectsMalformedEvidenceAndDegenerateFits() -> Void {
 
 [Fact]
 fn LinearUtilityRejectsNaNAndInfinityEvidenceAndScores() -> Void {
-    let nan = Pow(0.0 - 1.0, 0.5)
+    let nan = Pow(-1.0, 0.5)
     let infinity = Pow(10.0, 400.0)
     Assert.False(IsFiniteUtilityNumber(nan), "NaN is not finite")
     Assert.False(IsFiniteUtilityNumber(infinity), "infinity is not finite")

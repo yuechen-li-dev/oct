@@ -81,7 +81,7 @@ fn Sub(a: Measurement, b: Measurement) -> Measurement {
 
 // Neg: (-a). Uncertainty is unchanged.
 fn Neg(a: Measurement) -> Measurement {
-    return Measurement { Value: 0.0 - a.Value Uncertainty: a.Uncertainty }
+    return Measurement { Value: -a.Value Uncertainty: a.Uncertainty }
 }
 
 // Mul: (a * b). Absolute uncertainty via partial derivatives:

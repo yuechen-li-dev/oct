@@ -138,7 +138,7 @@ fn VonMisesStress2D(sigma: Matrix<Float>) -> Float {
     let sxx = sigma[0, 0] - p
     let syy = sigma[1, 1] - p
     let sxy = sigma[0, 1]
-    let szz = 0.0 - sxx - syy
+    let szz = -sxx - syy
     let contraction = sxx * sxx + syy * syy + szz * szz + 2.0 * sxy * sxy
     return Sqrt(1.5 * contraction)
 }

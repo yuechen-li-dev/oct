@@ -10,8 +10,8 @@ fn AnalyzeAxialElementProducesExpectedStiffnessAndForce() -> Void {
 
     let response = AnalyzeAxialElement(element, 0.0m, 0.001m)
     Assert.Near(2000000000.0, response.Stiffness[0, 0] / (1kg/s^2), 0.1, "k11 mismatch")
-    Assert.Near(0.0 - 2000000000.0, response.Stiffness[0, 1] / (1kg/s^2), 0.1, "k12 mismatch")
-    Assert.Near(0.0 - 2000000.0, response.InternalForce[0] / (1kg*m/s^2), 0.1, "f1 mismatch")
+    Assert.Near(-2000000000.0, response.Stiffness[0, 1] / (1kg/s^2), 0.1, "k12 mismatch")
+    Assert.Near(-2000000.0, response.InternalForce[0] / (1kg*m/s^2), 0.1, "f1 mismatch")
     Assert.Near(2000000.0, response.InternalForce[1] / (1kg*m/s^2), 0.1, "f2 mismatch")
 }
 

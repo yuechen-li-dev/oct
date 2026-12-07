@@ -46,12 +46,12 @@ fn PHFromHydrogenConcentration(concentration: Float<mol/m^3>) -> Float ! Error {
     if concentration <= 0.0mol/m^3 {
         return error("pH requires positive hydrogen-ion concentration")
     }
-    return 0.0 - Log10(concentration / (1000.0mol/m^3))
+    return -Log10(concentration / (1000.0mol/m^3))
 }
 
 /// Ideal hydrogen-ion concentration from pH, in mol/m^3.
 fn HydrogenConcentrationFromPH(ph: Float) -> Float<mol/m^3> {
-    return Pow(10.0, 0.0 - ph) * 1000.0mol/m^3
+    return Pow(10.0, -ph) * 1000.0mol/m^3
 }
 
 /// Henderson-Hasselbalch pH = pKa + log10([base]/[acid]).
@@ -89,7 +89,7 @@ fn FirstOrderReaction(
     if initialAmount < 0.0mol or rateConstant < 0.0Hz or elapsed < 0.0s {
         return error("first-order reaction requires non-negative amount, rate constant, and time")
     }
-    let remaining = initialAmount * Exp(0.0 - rateConstant * elapsed)
+    let remaining = initialAmount * Exp(-rateConstant * elapsed)
     let converted = if initialAmount == 0.0mol { 0.0 } else { 1.0 - remaining / initialAmount }
     return ReactionProgress {
         InitialAmount: initialAmount
@@ -116,7 +116,7 @@ fn ArrheniusRate(
     if preExponentialFactor < 0.0Hz or activationEnergy < 0.0kg*m^2/s^2/mol or temperature <= 0.0K {
         return error("Arrhenius rate requires A >= 0, Ea >= 0, and T > 0")
     }
-    return preExponentialFactor * Exp(0.0 - activationEnergy / (Physics.GasConstantSI() * temperature))
+    return preExponentialFactor * Exp(-activationEnergy / (Physics.GasConstantSI() * temperature))
 }
 
 /// Michaelis-Menten rate v = Vmax*S/(Km+S).

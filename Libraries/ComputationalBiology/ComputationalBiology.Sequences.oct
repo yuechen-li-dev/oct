@@ -381,5 +381,5 @@ fn LogisticPopulation(
         return error("logistic model requires 0 < initial <= capacity, growth rate >= 0, and elapsed >= 0")
     }
     let ratio = (carryingCapacity - initialPopulation) / initialPopulation
-    return carryingCapacity / (1.0 + ratio * Exp(0.0 - growthRate * elapsed))
+    return carryingCapacity / (1.0 + ratio * Exp(-growthRate * elapsed))
 }
