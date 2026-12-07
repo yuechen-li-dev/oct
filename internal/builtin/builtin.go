@@ -40,6 +40,8 @@ var names = withRandomBuiltinNames(map[string]struct{}{
 	"Pi":                       {},
 	"E":                        {},
 	"Print":                    {},
+	"Print.Line":               {},
+	"Print.CsvRow":             {},
 	"Require":                  {},
 	"WriteOctagon":             {},
 	"ArtifactWriteText":        {},

@@ -1,0 +1,19 @@
+gain=7, enabled=true, ratio=1.25
+"alpha,beta","quote ""x""","line
+break",false,7,1.500
+""
+preset,two
+
+
+1
+2
+order=12
+2
+3
+3
+repeat=33
+distance=7.5m, elapsed=3s, speed=2.5m/s
+7.5m,2.5m/s,7.5m,5,60 1/s,273.15K
+2m,2m,2.500m/s
+2.5m/s
+work=11m^2*kg/s^2

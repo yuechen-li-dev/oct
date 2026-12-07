@@ -1,0 +1,7 @@
+expect error: "print collection elements must be String, Bool, Int, or Float, got Int[]"
+
+package Main
+
+fn Main() -> Void {
+    Print.Line(["values", [1, 2]])
+}

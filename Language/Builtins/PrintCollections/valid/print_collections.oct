@@ -1,0 +1,35 @@
+package Main
+
+concept Distance = Float<m>
+
+fn DistanceSample() -> Distance {
+    return 7.5m
+}
+
+fn Mark(value: Int) -> Int {
+    Print(value)
+    return value
+}
+
+fn Main() -> Void {
+    Print.Line((["gain=", 7, ", enabled=", true, ", ratio=", 1.25]))
+    Print.CsvRow(["alpha,beta", "quote \"x\"", "line\nbreak", false, 7, FormatFloat(1.5, 3)])
+    Print.CsvRow([""])
+    let fields = ["preset", "two"]
+    Print.CsvRow(fields)
+    Print.CsvRow([])
+    Print.Line([])
+    Print.Line(["order=", Mark(1), Mark(2)])
+    Print.Line(["repeat=", Mark(3) ... Mark(2)])
+
+    let distance = DistanceSample()
+    let elapsed = 3s
+    let speed = distance / elapsed
+    Print.Line(["distance=", distance, ", elapsed=", elapsed, ", speed=", speed])
+    Print.CsvRow([distance, 5m / 2s, speed * elapsed, distance / 1.5m, 60Hz, 0C])
+    Print.CsvRow([Float(2m), Sqrt(4m^2), FormatFloat(speed, 3)])
+    Print(speed)
+    let force = vector[3.0kg*m/s^2, 4.0kg*m/s^2]
+    let displacement = vector[1.0m, 2.0m]
+    Print.Line(["work=", force @ displacement])
+}

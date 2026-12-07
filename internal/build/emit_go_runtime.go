@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/yuechen-li-dev/oct/internal/batchplan"
+	"github.com/yuechen-li-dev/oct/internal/builtin"
 )
 
 const __octArrayCoercionHelpers = `
@@ -730,15 +731,17 @@ func builtinImportDeps(name string) []string {
 		return []string{"strings"}
 	}
 	switch name {
+	case "Print.Line":
+		return []string{"strings"}
+	case "Print.CsvRow":
+		return []string{"encoding/csv", "strings"}
 	case "Contains", "StartsWith", "EndsWith", "Trim", "Lower", "Upper", "Join":
 		return []string{"strings"}
 	case "StringRuneCount":
 		return []string{"unicode/utf8"}
 	case "StringContains", "StringStartsWith", "StringEndsWith", "StringTrim", "StringJoin", "StringConcat", "StringReplaceAll", "StringSplitLines":
 		return []string{"strings"}
-	case "StringEscapeJSON", "StringQuoteJSON", "StringFrom":
-		return []string{"strconv"}
-	case "FormatFloat":
+	case "StringEscapeJSON", "StringQuoteJSON", "StringFrom", builtin.PrintPart, "FormatFloat":
 		return []string{"strconv"}
 	case "ArrayCrossSection", "Array.CrossSection":
 		return []string{"fmt"}

@@ -3567,7 +3567,7 @@ regularCall:
 			return c.checkRandomTableCall(scope, calleeName, random, expr.TypeArguments, expr.Arguments, ctx)
 		}
 	}
-	if hasDirectName && builtin.IsName(calleeName) {
+	if hasDirectName && (builtin.IsName(calleeName) || calleeName == builtin.PrintPart) {
 		return c.checkBuiltinCallExpr(scope, calleeName, expr.TypeArguments, expr.Arguments, ctx)
 	}
 	if len(expr.TypeArguments) > 0 {
@@ -4148,6 +4148,39 @@ func (c checker) checkRandomTableCall(scope *scope, callee string, random builti
 }
 
 func (c checker) checkBuiltinCallExpr(scope *scope, callee string, typeArguments []ast.TypeRef, arguments []ast.Expr, ctx functionContext) (ExprType, error) {
+	switch callee {
+	case "Print.Line", "Print.CsvRow":
+		if len(typeArguments) != 0 {
+			return ExprType{}, fmt.Errorf("function '%s' does not accept type arguments", callee)
+		}
+		if len(arguments) != 1 {
+			return ExprType{}, fmt.Errorf("function '%s' expects 1 argument, got %d", callee, len(arguments))
+		}
+		stringsType := withArrayDepth(Type{Base: BaseTypeString}, 1)
+		arg, err := c.checkExprWithExpected(scope, builtin.PrintCollectionArgument(arguments[0]), ctx, &stringsType)
+		if err != nil {
+			return ExprType{}, fmt.Errorf("function '%s': %w", callee, err)
+		}
+		if arg.Fallible {
+			return ExprType{}, errors.New(genericUnhandledFallibleMessage())
+		}
+		if arg.ValueType != stringsType {
+			return ExprType{}, fmt.Errorf("function '%s' expects a collection literal or String[], got %s", callee, arg.ValueType)
+		}
+		return ExprType{ValueType: Type{Base: BaseTypeInt}}, nil
+	case builtin.PrintPart:
+		part, err := c.checkExpr(scope, arguments[0], ctx)
+		if err != nil {
+			return ExprType{}, err
+		}
+		if part.Fallible {
+			return ExprType{}, errors.New(genericUnhandledFallibleMessage())
+		}
+		if isRealNumericScalar(part.ValueType) || part.ValueType == (Type{Base: BaseTypeString}) || part.ValueType == (Type{Base: BaseTypeBool}) {
+			return ExprType{ValueType: Type{Base: BaseTypeString}}, nil
+		}
+		return ExprType{}, fmt.Errorf("print collection elements must be String, Bool, Int, or Float, got %s", part.ValueType)
+	}
 	callee = builtin.CanonicalName(callee)
 	if err := builtin.ValidateCallShape(callee, len(arguments), len(typeArguments)); err != nil {
 		return ExprType{}, err
@@ -4573,7 +4606,7 @@ func (c checker) checkBuiltinCallExpr(scope *scope, callee string, typeArguments
 		if valueType.Fallible {
 			return ExprType{}, fmt.Errorf("fallible expression must be handled explicitly; use '?' to propagate, '!' to assert success, or match to handle the Error")
 		}
-		if valueType.ValueType != (Type{Base: BaseTypeFloat}) {
+		if !isRealNumericScalar(valueType.ValueType) || valueType.ValueType.Base != BaseTypeFloat {
 			return ExprType{}, fmt.Errorf("function 'FormatFloat' argument 1 expects Float, got %s", valueType.ValueType)
 		}
 		precisionType, err := c.checkExpr(scope, arguments[1], ctx)
@@ -7389,7 +7422,7 @@ func (c checker) checkArrayLiteral(scope *scope, expr ast.ArrayLiteralExpr, ctx 
 				firstType.ValueType.UIMessage = joined
 				continue
 			}
-			return Type{}, fmt.Errorf("array literal elements must all have the same type; found %s and %s", firstType.ValueType, elementType.ValueType)
+			return Type{}, fmt.Errorf("array literal elements must all have the same type; found %s and %s. Use a record to group values of different types", firstType.ValueType, elementType.ValueType)
 		}
 	}
 

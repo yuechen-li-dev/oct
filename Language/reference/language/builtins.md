@@ -18,6 +18,15 @@ For matrix and tensor-focused language surface, see [vectors, matrices, and tens
 - `Print(x: AnySupportedValue) -> Int`
   - Requires exactly one argument.
   - Prints the value and returns status code `Int`.
+- `Print.Line([parts]) -> Int` writes the parts with no separator and adds a newline.
+- `Print.CsvRow([cells]) -> Int` writes one comma-separated record, quoting cells
+  that contain commas, quotes, or line breaks. Quotes within a cell are doubled.
+- Both collection forms accept one collection literal of `String`, `Bool`,
+  `Int`, and `Float` expressions, including quantities with units. Elements are evaluated
+  left to right and converted to display strings in this call context.
+  Both also accept a prebuilt `String[]`. An empty collection writes a blank
+  line, and a single empty CSV cell is quoted to preserve the field.
+  Both return `0` on success.
 - `Len(x: T[]) -> Int` and `Len(x: String) -> Int`.
 - `Append(xs: T[], value: T) -> T[]`.
 - `Array.CrossSection(values: T[], range: Range) -> T[]`.
@@ -35,6 +44,16 @@ For matrix and tensor-focused language surface, see [vectors, matrices, and tens
   - Eager ascending-index generation for numeric scalar `T`; explicit captures carry generator context.
 - `Matrix.tabulate(rows: Int, cols: Int, generator: fn(Int, Int) -> T) -> Matrix<T>`.
   - Eager row-major generation for numeric scalar `T`; explicit captures carry generator context.
+
+```oct
+Print.Line(["Distance: ", 7.5m, ", elapsed: ", 3s])
+Print.CsvRow(["north, east", 3, FormatFloat(2.5m/s, 3)])
+```
+
+Numeric quantities print with their canonical unit, such as `7.5m`, `2.5m/s`,
+or `60 1/s`. Use `FormatFloat` for fixed precision. The mixed literal syntax is
+scoped to the two collection calls. Ordinary arrays retain their homogeneous
+element type. Use a [record](records-and-tables.md) to group values of different types.
 
 ## 2) Numeric / math
 
@@ -68,7 +87,7 @@ For matrix and tensor-focused language surface, see [vectors, matrices, and tens
 - `BaseUnit(x: Float | Float<D>) -> Float` strips the static unit dimension and returns the unchanged numeric payload. `BaseValue` remains accepted as the older spelling.
 - `ToString(value: Int | Float | Bool) -> String`.
 - `String.From<T>(value) -> String` for compiler-known scalar `T` only (`Int`, `Float`, `Bool`, `String`) in interpreted and compiled execution.
-- `FormatFloat(value: Float, precision: Int) -> String`.
+- `FormatFloat(value: Float | Float<D>, precision: Int) -> String` uses fixed decimal precision and carries the unit into the resulting string.
 
 ### Conversion guidance
 
@@ -82,9 +101,8 @@ For matrix and tensor-focused language surface, see [vectors, matrices, and tens
 - Use `Float(x)` only for explicit `Int -> Float` conversion.
 - Use `FormatFloat(x, precision)` when display precision matters.
 - Use `String.From<T>(x)` as the preferred namespaced conversion in report/library code.
-- Use `FormatFloat(x, precision)` when dimensionless `Float` display precision matters.
 - `String.From<T>` is a closed compiler-known conversion, separate from [user-authored templates](templates-and-selectors.md).
-- `String.From<T>` intentionally does not support enums, records, arrays, or dimensioned numeric values such as `Float<K>`; unit-aware formatting is future/separate.
+- `String.From<T>` supports the four scalar types listed above. Use `FormatFloat` or the print builtins to display a quantity with its unit.
 
 ### Constrained compiler-known type arguments
 

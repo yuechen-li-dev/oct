@@ -13,6 +13,7 @@ Type matching is exact, including dimensions and nominal names.
 - Array literal form is `[a, b, c]`.
 - Empty array literal form is `[]`, but only in explicit array-typed context.
 - All array literal elements must have one exact type. A declared `Float` takes an `Int` as that `Float`; see "Declared types and numeric values" in [Types](types.md).
+- Use a [record](records-and-tables.md) to group named values of different types.
 - Arrays are values. `var ys = xs` gives `ys` its own elements, and a later write to either array does not reach the other. The same holds for an array assigned to a variable, to a board field or to a row, and for an array bound to a state local.
 - `value ... count` in an array literal stands for `count` elements, and `value ...` as the last element fills an array whose length is already fixed. See [Repeated elements](#repeated-elements).
 - Array type forms are `T[]`, `T[][]`, and deeper nested container forms.

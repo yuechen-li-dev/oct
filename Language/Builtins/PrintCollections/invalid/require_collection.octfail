@@ -1,0 +1,8 @@
+expect error: "function 'Print.CsvRow' expects a collection literal or String[], got Int[]"
+
+package Main
+
+fn Main() -> Void {
+    let values = [1, 2]
+    Print.CsvRow(values)
+}

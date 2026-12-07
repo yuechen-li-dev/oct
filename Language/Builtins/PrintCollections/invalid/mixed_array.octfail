@@ -1,0 +1,8 @@
+expect error: "array literal elements must all have the same type; found String and Int. Use a record to group values of different types"
+
+package Main
+
+fn Main() -> Void {
+    let values = ["label", 2]
+    Print.Line(values)
+}

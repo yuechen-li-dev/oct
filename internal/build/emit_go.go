@@ -3,6 +3,7 @@ package build
 import (
 	"fmt"
 	"github.com/yuechen-li-dev/oct/internal/ast"
+	"github.com/yuechen-li-dev/oct/internal/builtin"
 	"github.com/yuechen-li-dev/oct/internal/project"
 	"sort"
 	"strings"
@@ -379,6 +380,12 @@ func emitGoWithOptions(m MIRModule, options goEmitOptions) (string, error) {
 		fmt.Fprintf(&b, "\t%q\n", name)
 	}
 	b.WriteString(")\n\n")
+	if usedBuiltins["Print.Line"] || usedBuiltins["Print.CsvRow"] {
+		b.WriteString(emitGoPrintText)
+	}
+	if usedBuiltins["Print.CsvRow"] {
+		b.WriteString(emitGoPrintCSVRow)
+	}
 	if usesOctxiliaryBuiltins(usedBuiltins) || usesGenericOctxiliary {
 		resultTypes["Bytes"] = struct{}{}
 		resultTypes["String"] = struct{}{}
@@ -1544,9 +1551,18 @@ func goStmt(s MIRStmt) (string, error) {
 			case "ArrayWhere", "Array.Where":
 				return fmt.Sprintf("%s = __octArrayWhere(%s, %s)", st.Target, args[0], args[1]), nil
 			case "Print":
+				if suffix := compiledPrintUnitSuffix(st.ArgTypes[0]); suffix != "" {
+					return fmt.Sprintf("fmt.Println(fmt.Sprint(%s)%s); %s = 0", args[0], suffix, st.Target), nil
+				}
 				return fmt.Sprintf("fmt.Println(%s); %s = 0", args[0], st.Target), nil
+			case builtin.PrintPart:
+				return emitGoPrintPartAssign(st.Target, args[0], st.ArgTypes[0])
+			case "Print.Line":
+				return fmt.Sprintf("%s = __octPrintText(strings.Join(%s, \"\"))", st.Target, args[0]), nil
+			case "Print.CsvRow":
+				return fmt.Sprintf("%s = __octPrintCSVRow(%s)", st.Target, args[0]), nil
 			case "FormatFloat":
-				return fmt.Sprintf("%s = strconv.FormatFloat(%s, 'f', int(%s), 64)", st.Target, args[0], args[1]), nil
+				return fmt.Sprintf("%s = strconv.FormatFloat(%s, 'f', int(%s), 64)%s", st.Target, args[0], args[1], compiledPrintUnitSuffix(st.ArgTypes[0])), nil
 			case "Assert.True":
 				if st.Target == "_" {
 					return fmt.Sprintf("__octAssertionCount++; if !%s { fmt.Fprintf(os.Stderr, \"assertion failed: %%s\\n\", %s); os.Exit(1) }", args[0], args[1]), nil

@@ -248,9 +248,9 @@ const utilityElseArm = -1
 func (v Value) String() string {
 	switch v.Kind {
 	case ValueInt:
-		return strconv.FormatInt(v.Int, 10) + formatUnitSuffix(v.Dimension)
+		return strconv.FormatInt(v.Int, 10) + builtin.PrintUnitSuffix(v.Dimension.String())
 	case ValueFloat:
-		return strconv.FormatFloat(v.Float, 'g', -1, 64) + formatUnitSuffix(v.Dimension)
+		return strconv.FormatFloat(v.Float, 'g', -1, 64) + builtin.PrintUnitSuffix(v.Dimension.String())
 	case ValueComplex:
 		return fmt.Sprintf("Complex{Re:%g, Im:%g}", real(v.Complex), imag(v.Complex))
 	case ValueBool:
@@ -2722,7 +2722,7 @@ regularCall:
 			return i.evalJsonCall(env, pkgName, json, callType, expr.Arguments)
 		}
 	}
-	if hasDirectName && (builtin.IsName(calleeName) || isUnreservedRandomBuiltinCall(calleeName, pkgName)) {
+	if hasDirectName && (builtin.IsName(calleeName) || calleeName == builtin.PrintPart || isUnreservedRandomBuiltinCall(calleeName, pkgName)) {
 		return i.evalBuiltinCallExpr(env, pkgName, calleeName, expr.TypeArguments, expr.Arguments)
 	}
 	if hasDirectName {
@@ -3206,7 +3206,7 @@ func (i interpreter) evalBuiltinCallExpr(env *environment, pkgName string, calle
 	if err := builtin.ValidateCallShape(callee, len(argumentExprs), len(typeArguments)); err != nil {
 		return evalResult{}, fmt.Errorf("runtime invariant violation: %w", err)
 	}
-	if i.requestDiscovery && (callee == "Print" || isEntropyRandomBuiltin(callee, pkgName) || callee == "WriteOctagon" || callee == "LoadOctagon") {
+	if i.requestDiscovery && (callee == "Print" || builtin.IsPrintCollection(callee) || isEntropyRandomBuiltin(callee, pkgName) || callee == "WriteOctagon" || callee == "LoadOctagon") {
 		return evalResult{}, fmt.Errorf("capability request is not statically discoverable: provider attempted effectful operation %s", callee)
 	}
 	if callee == "PlotLine" || callee == "PlotScatter" {
@@ -3724,7 +3724,8 @@ func (i interpreter) evalBuiltinCallExpr(env *environment, pkgName string, calle
 		if precisionResult.value.Int < 0 {
 			return evalResult{}, fmt.Errorf("runtime error: FormatFloat precision must be >= 0, got %d", precisionResult.value.Int)
 		}
-		return evalResult{value: Value{Kind: ValueString, Text: strconv.FormatFloat(valueResult.value.Float, 'f', int(precisionResult.value.Int), 64)}}, nil
+		text := strconv.FormatFloat(valueResult.value.Float, 'f', int(precisionResult.value.Int), 64)
+		return evalResult{value: Value{Kind: ValueString, Text: text + builtin.PrintUnitSuffix(valueResult.value.Dimension.String())}}, nil
 	}
 	if callee == "StringFrom" {
 		if len(typeArguments) != 1 {
@@ -4807,7 +4808,11 @@ func (i interpreter) evalBuiltinCallExpr(env *environment, pkgName string, calle
 		return evalResult{}, fmt.Errorf("runtime invariant violation: %s expects 1 argument", callee)
 	}
 
-	argument, err := i.evalExpr(env, pkgName, argumentExprs[0])
+	expr := argumentExprs[0]
+	if builtin.IsPrintCollection(callee) {
+		expr = builtin.PrintCollectionArgument(expr)
+	}
+	argument, err := i.evalExpr(env, pkgName, expr)
 	if err != nil {
 		return evalResult{}, err
 	}
@@ -4816,6 +4821,13 @@ func (i interpreter) evalBuiltinCallExpr(env *environment, pkgName string, calle
 	}
 
 	switch callee {
+	case builtin.PrintPart:
+		return evalResult{value: Value{Kind: ValueString, Text: argument.value.String()}}, nil
+	case "Print.Line", "Print.CsvRow":
+		if err := i.writePrintCollection(callee, argument.value); err != nil {
+			return evalResult{}, fmt.Errorf("runtime error: write stdout: %w", err)
+		}
+		return evalResult{value: Value{Kind: ValueInt, Int: 0}}, nil
 	case "Print":
 		_, writeErr := fmt.Fprintln(i.stdout, argument.value.String())
 		if writeErr != nil {

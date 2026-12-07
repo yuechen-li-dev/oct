@@ -1,7 +1,6 @@
 package Main
 
 import Random
-import String
 
 // Discrete-time slot simulation with an RF budget.
 concept RadioSpec {
@@ -205,24 +204,42 @@ fn Goodput(rate: Float<Hz>, count: Int, slots: Int) -> String {
 }
 
 fn PrintCase(label: String, total: Totals, rate: Float<Hz>) -> Void {
-    Print(label + "," + Pct(total.OccupiedTicks, DataTicks * 2 * total.Slots) + ","
-        + String.From<Int>(total.Attempts) + "," + Pct(total.ClashPackets, total.Attempts) + ","
-        + Pct(total.ClashTicks, total.OccupiedTicks) + "," + Goodput(rate, total.DeliveredA, total.Slots) + ","
-        + Goodput(rate, total.DeliveredB, total.Slots) + "," + Goodput(rate, total.DeliveredA + total.DeliveredB, total.Slots)
-        + "," + Pct(total.BothDelivered, total.Slots))
+    Print.CsvRow([
+        label,
+        Pct(total.OccupiedTicks, DataTicks * 2 * total.Slots),
+        total.Attempts,
+        Pct(total.ClashPackets, total.Attempts),
+        Pct(total.ClashTicks, total.OccupiedTicks),
+        Goodput(rate, total.DeliveredA, total.Slots),
+        Goodput(rate, total.DeliveredB, total.Slots),
+        Goodput(rate, total.DeliveredA + total.DeliveredB, total.Slots),
+        Pct(total.BothDelivered, total.Slots)
+    ])
 }
 
 fn PrintCaseHeader() -> Void {
-    Print("scenario,incumbent_occupancy_pct,attempts,overlap_pct_of_attempts,overlapped_pct_of_incumbent_time,"
-        + "a_to_b_mbps,b_to_a_mbps,sum_mbps,both_delivered_slots_pct")
+    Print.CsvRow([
+        "scenario",
+        "incumbent_occupancy_pct",
+        "attempts",
+        "overlap_pct_of_attempts",
+        "overlapped_pct_of_incumbent_time",
+        "a_to_b_mbps",
+        "b_to_a_mbps",
+        "sum_mbps",
+        "both_delivered_slots_pct"
+    ])
 }
 
 fn PrintSplit(split: Split) -> Void {
     if split.Enabled {
-        Print("FDD band edges (MHz): " + FormatFloat(split.ForwardLow / MHz, 0) + "-"
-            + FormatFloat((split.ForwardLow + ChannelWidth) / MHz, 0) + " A to B; "
-            + FormatFloat(split.ReverseLow / MHz, 0) + "-"
-            + FormatFloat((split.ReverseLow + ChannelWidth) / MHz, 0) + " B to A")
+        Print.Line([
+            "FDD band edges (MHz): ",
+            FormatFloat(split.ForwardLow / MHz, 0), "-", FormatFloat((split.ForwardLow + ChannelWidth) / MHz, 0),
+            " A to B; ",
+            FormatFloat(split.ReverseLow / MHz, 0), "-", FormatFloat((split.ReverseLow + ChannelWidth) / MHz, 0),
+            " B to A"
+        ])
     }
 }
 
@@ -237,20 +254,36 @@ fn EffectiveSinrDb(isolation: Float) -> Float {
 
 fn PrintBudget() -> Void {
     Print("B200mini 1x1 / FDD / offline slot simulation")
-    Print("Payload Mbps per direction at 64/256/1024 QAM: " + FormatFloat(PayloadRate(6.0) / MHz, 3)
-        + " / " + FormatFloat(PayloadRate(8.0) / MHz, 3) + " / " + FormatFloat(PayloadRate(10.0) / MHz, 3))
-    Print("Optimistic 56 MHz x uncoded 4096-QAM raw Mbps per direction: " + FormatFloat(12.0 * B200mini.Bandwidth / MHz, 3))
-    Print("ADC output alphabet bound (12b I + 12b Q at 61.44 MS/s), Mbps per direction: "
-        + FormatFloat(24.0 * B200miniMaxSampleRate / MHz, 3))
-    Print("Ideal AWGN requirement at 56 MHz for 2.5 Gbps aggregate / 2.5 Gbps per direction, dB: "
-        + FormatFloat(RequiredSnrDb(Target / 2.0, B200mini.Bandwidth), 3) + " / "
-        + FormatFloat(RequiredSnrDb(Target, B200mini.Bandwidth), 3))
-    Print("Required occupied MHz per direction at modeled 256-QAM efficiency, target aggregate / each way: "
-        + FormatFloat(ChannelWidth / MHz * Target / (2.0 * PayloadRate(8.0)), 3) + " / "
-        + FormatFloat(ChannelWidth / MHz * Target / PayloadRate(8.0), 3))
-    Print("Illustrative FDD RX SINR at 70/85/100 dB effective isolation, dB: "
-        + FormatFloat(EffectiveSinrDb(70.0), 3) + " / " + FormatFloat(EffectiveSinrDb(85.0), 3)
-        + " / " + FormatFloat(EffectiveSinrDb(100.0), 3))
+    Print.Line([
+        "Payload Mbps per direction at 64/256/1024 QAM: ",
+        FormatFloat(PayloadRate(6.0) / MHz, 3), " / ",
+        FormatFloat(PayloadRate(8.0) / MHz, 3), " / ",
+        FormatFloat(PayloadRate(10.0) / MHz, 3)
+    ])
+    Print.Line([
+        "Optimistic 56 MHz x uncoded 4096-QAM raw Mbps per direction: ",
+        FormatFloat(12.0 * B200mini.Bandwidth / MHz, 3)
+    ])
+    Print.Line([
+        "ADC output alphabet bound (12b I + 12b Q at 61.44 MS/s), Mbps per direction: ",
+        FormatFloat(24.0 * B200miniMaxSampleRate / MHz, 3)
+    ])
+    Print.Line([
+        "Ideal AWGN requirement at 56 MHz for 2.5 Gbps aggregate / 2.5 Gbps per direction, dB: ",
+        FormatFloat(RequiredSnrDb(Target / 2.0, B200mini.Bandwidth), 3), " / ",
+        FormatFloat(RequiredSnrDb(Target, B200mini.Bandwidth), 3)
+    ])
+    Print.Line([
+        "Required occupied MHz per direction at modeled 256-QAM efficiency, target aggregate / each way: ",
+        FormatFloat(ChannelWidth / MHz * Target / (2.0 * PayloadRate(8.0)), 3), " / ",
+        FormatFloat(ChannelWidth / MHz * Target / PayloadRate(8.0), 3)
+    ])
+    Print.Line([
+        "Illustrative FDD RX SINR at 70/85/100 dB effective isolation, dB: ",
+        FormatFloat(EffectiveSinrDb(70.0), 3), " / ",
+        FormatFloat(EffectiveSinrDb(85.0), 3), " / ",
+        FormatFloat(EffectiveSinrDb(100.0), 3)
+    ])
 }
 
 record ContentionCase {

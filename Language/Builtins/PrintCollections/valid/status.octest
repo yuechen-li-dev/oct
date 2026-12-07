@@ -1,0 +1,18 @@
+package Main
+
+fn FailCell() -> String ! Error {
+    return error("cell unavailable")
+}
+
+fn PrintIncompleteRow() -> Int ! Error {
+    return Print.CsvRow(["partial row", FailCell()?])
+}
+
+[Fact]
+fn PrintCollectionStatus() -> Void {
+    Assert.Equal(0, Print.Line(["count=", 2]), "line writes successfully")
+    Assert.Equal(0, Print.CsvRow(["label", true, 2.5]), "CSV row writes successfully")
+    Assert.Equal(0, Print.Line([]), "empty literal has a String[] context")
+    Assert.Equal(0, Print([1, 2]), "ordinary array printing still works")
+    Assert.Error(PrintIncompleteRow(), "a failing cell propagates before the row is written")
+}

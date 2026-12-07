@@ -100,7 +100,7 @@ func ResolveNamespacedAlias(namespace string, symbol string) (string, bool) {
 
 func IsCompilerOwnedNamespace(namespace string) bool {
 	switch namespace {
-	case "Array", "Artifact", EntropyNamespace, JsonNamespace:
+	case "Array", "Artifact", "Print", EntropyNamespace, JsonNamespace:
 		return true
 	default:
 		return false

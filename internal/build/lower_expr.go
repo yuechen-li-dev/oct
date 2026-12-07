@@ -2,12 +2,14 @@ package build
 
 import (
 	"fmt"
+	"sort"
+	"strings"
+
 	"github.com/yuechen-li-dev/oct/internal/ast"
 	"github.com/yuechen-li-dev/oct/internal/batchcapture"
 	"github.com/yuechen-li-dev/oct/internal/builtin"
+	"github.com/yuechen-li-dev/oct/internal/dimension"
 	"github.com/yuechen-li-dev/oct/internal/project"
-	"sort"
-	"strings"
 )
 
 func (c *lowerCtx) lowerExpr(expr ast.Expr) (string, string, bool, error) {
@@ -17,13 +19,13 @@ func (c *lowerCtx) lowerExpr(expr ast.Expr) (string, string, bool, error) {
 			return fmt.Sprintf("float64(%s)", e.Value), expected, false, nil
 		}
 		if e.HasUnit {
-			return e.Value, fmt.Sprintf("Int<%s>", e.Dimension.String()), false, nil
+			return e.Value, dimensionedScalarType("Int", e.Dimension), false, nil
 		}
 		return e.Value, "Int", false, nil
 	case ast.FloatLiteral:
 		literalType := "Float"
 		if e.HasUnit {
-			literalType = fmt.Sprintf("Float<%s>", e.Dimension.String())
+			literalType = dimensionedScalarType("Float", e.Dimension)
 		}
 		return e.Value, literalType, false, nil
 	case ast.BoolLiteral:
@@ -74,7 +76,7 @@ func (c *lowerCtx) lowerExpr(expr ast.Expr) (string, string, bool, error) {
 			if !rightVector {
 				rightElem, _ = parseMatrixElemType(rt)
 			}
-			retElem := unifyLinearElemType(leftElem, rightElem)
+			retElem := scalarBinaryResultTypeString(e.Operator, leftElem, rightElem)
 			switch e.Operator {
 			case "+", "-":
 				if leftTerm.Rank != rightTerm.Rank {
@@ -174,7 +176,7 @@ func (c *lowerCtx) lowerExpr(expr ast.Expr) (string, string, bool, error) {
 		if e.Operator == "@" {
 			if leftElem, ok := parseMatrixElemType(lt); ok {
 				if rightElem, ok := parseVectorElemType(rt); ok {
-					elemType := unifyLinearElemType(leftElem, rightElem)
+					elemType := scalarBinaryResultTypeString("*", leftElem, rightElem)
 					ret := "Vector<" + elemType + ">"
 					tmp := c.temp(ret)
 					c.blocks[c.cur].Statements = append(c.blocks[c.cur].Statements, MIRCall{
@@ -187,7 +189,7 @@ func (c *lowerCtx) lowerExpr(expr ast.Expr) (string, string, bool, error) {
 					return tmp, ret, false, nil
 				}
 				if rightElem, ok := parseMatrixElemType(rt); ok {
-					elemType := unifyLinearElemType(leftElem, rightElem)
+					elemType := scalarBinaryResultTypeString("*", leftElem, rightElem)
 					ret := "Matrix<" + elemType + ">"
 					tmp := c.temp(ret)
 					callee := "MatMulMM"
@@ -209,7 +211,7 @@ func (c *lowerCtx) lowerExpr(expr ast.Expr) (string, string, bool, error) {
 			}
 			if leftElem, ok := parseVectorElemType(lt); ok {
 				if rightElem, ok := parseMatrixElemType(rt); ok {
-					elemType := unifyLinearElemType(leftElem, rightElem)
+					elemType := scalarBinaryResultTypeString("*", leftElem, rightElem)
 					ret := "Vector<" + elemType + ">"
 					tmp := c.temp(ret)
 					c.blocks[c.cur].Statements = append(c.blocks[c.cur].Statements, MIRCall{
@@ -222,7 +224,7 @@ func (c *lowerCtx) lowerExpr(expr ast.Expr) (string, string, bool, error) {
 					return tmp, ret, false, nil
 				}
 				if rightElem, ok := parseVectorElemType(rt); ok {
-					ret := unifyLinearElemType(leftElem, rightElem)
+					ret := scalarBinaryResultTypeString("*", leftElem, rightElem)
 					tmp := c.temp(ret)
 					c.blocks[c.cur].Statements = append(c.blocks[c.cur].Statements, MIRCall{
 						Target:  tmp,
@@ -385,14 +387,8 @@ func (c *lowerCtx) lowerExpr(expr ast.Expr) (string, string, bool, error) {
 		case "+", "-", "*", "/":
 			if isComplexScalarTypeString(lt) || isComplexScalarTypeString(rt) {
 				ret = "Complex"
-			} else if isFloatScalarTypeString(lt) || isFloatScalarTypeString(rt) {
-				if strings.HasPrefix(lt, "Float<") && strings.HasSuffix(lt, ">") {
-					ret = lt
-				} else if strings.HasPrefix(rt, "Float<") && strings.HasSuffix(rt, ">") {
-					ret = rt
-				} else {
-					ret = "Float"
-				}
+			} else if isNumericTypeString(lt) && isNumericTypeString(rt) {
+				ret = scalarBinaryResultTypeString(e.Operator, lt, rt)
 			}
 		case "%":
 			ret = "Int"
@@ -777,11 +773,15 @@ func (c *lowerCtx) lowerExpr(expr ast.Expr) (string, string, bool, error) {
 			c.blocks[c.cur].Statements = append(c.blocks[c.cur].Statements, MIRCall{Target: tmp, Callee: callTarget, Args: lowerMIRValues(args, nil), ArgTypes: argTypes, RetType: signature.ReturnType, FunctionValue: true})
 			return tmp, signature.ReturnType, signature.Fallible, nil
 		}
-		callee, ret, builtin, fallible, err := c.resolveCall(e.Callee)
+		callee, ret, isBuiltin, fallible, err := c.resolveCall(e.Callee)
 		if err != nil {
 			return "", "", false, err
 		}
 		expectedArgTypes := c.resolveCallArgTypes(e.Callee)
+		if isBuiltin && builtin.IsPrintCollection(callee) && len(e.Arguments) == 1 {
+			e.Arguments = []ast.Expr{builtin.PrintCollectionArgument(e.Arguments[0])}
+			expectedArgTypes = []string{"String[]"}
+		}
 		args := make([]string, 0, len(e.Arguments))
 		argTypes := make([]string, 0, len(e.Arguments))
 		for i, a := range e.Arguments {
@@ -789,7 +789,7 @@ func (c *lowerCtx) lowerExpr(expr ast.Expr) (string, string, bool, error) {
 			if i < len(expectedArgTypes) {
 				expected = expectedArgTypes[i]
 			}
-			if builtin && callee == "Step" && i == 1 {
+			if isBuiltin && callee == "Step" && i == 1 {
 				// `Step(instance, input)`: the flow declares the type of its
 				// turn input, and the input is an argument to that type.
 				if _, input, _, ok := parseFlowInstanceDetails(argTypes[0]); ok {
@@ -806,24 +806,30 @@ func (c *lowerCtx) lowerExpr(expr ast.Expr) (string, string, bool, error) {
 			args = append(args, v)
 			argTypes = append(argTypes, at)
 		}
-		if builtin && (callee == "Append" || callee == "ArrayCrossSection" || callee == "Array.CrossSection" || callee == "ArrayWhere" || callee == "Array.Where") && len(argTypes) > 0 {
+		if isBuiltin && (callee == "Append" || callee == "ArrayCrossSection" || callee == "Array.CrossSection" || callee == "ArrayWhere" || callee == "Array.Where") && len(argTypes) > 0 {
 			ret = argTypes[0]
 		}
-		if builtin && callee == "Query.First" && len(argTypes) == 1 {
+		if isBuiltin && callee == "Float" && len(argTypes) == 1 {
+			ret = dimensionedScalarType("Float", scalarDimension(c.eraseRefinementType(argTypes[0])))
+		}
+		if isBuiltin && len(argTypes) > 0 && (callee == builtin.PrintPart || callee == "Print" || callee == "FormatFloat") {
+			argTypes[0] = c.eraseRefinementType(argTypes[0])
+		}
+		if isBuiltin && callee == "Query.First" && len(argTypes) == 1 {
 			_, inputType, yieldType, ok := parseFlowInstanceDetails(argTypes[0])
 			if !ok || inputType != "" || yieldType == "" {
 				return "", "", false, fmt.Errorf("Query.First requires a no-input yielding flow")
 			}
 			ret = yieldType
 		}
-		if builtin && isMarkdownCompiledBuiltin(callee) {
+		if isBuiltin && isMarkdownCompiledBuiltin(callee) {
 			checkedRet, err := compiledBuiltinReturnType(callee, argTypes)
 			if err != nil {
 				return "", "", false, err
 			}
 			ret = checkedRet
 		}
-		if builtin && (callee == "Idx" || callee == "EinMul" || callee == "EinAdd" || callee == "EinSub") {
+		if isBuiltin && (callee == "Idx" || callee == "EinMul" || callee == "EinAdd" || callee == "EinSub") {
 			checkedRet, err := compiledBuiltinReturnType(callee, argTypes)
 			if err != nil {
 				return "", "", false, err
@@ -872,7 +878,7 @@ func (c *lowerCtx) lowerExpr(expr ast.Expr) (string, string, bool, error) {
 			c.blocks[c.cur].Statements = append(c.blocks[c.cur].Statements, MIRGenericOctxiliaryCall{Target: tmp, PackageName: meta.PackageName, OctName: meta.OctName, Family: meta.Family, WireName: meta.WireName, SidecarCommand: meta.SidecarCommand, Args: lowerMIRValues(args, nil), ArgTypes: effectiveArgTypes, RetType: effectiveReturn, Fallible: meta.Fallible, TransportTypes: meta.TransportTypes})
 			return tmp, effectiveReturn, meta.Fallible, nil
 		}
-		if builtin {
+		if isBuiltin {
 			if callee == "PdfDrawImage" || callee == "PdfDrawImageSized" {
 				return c.lowerPdfImageHandleCall(callee, args, argTypes)
 			}
@@ -883,7 +889,7 @@ func (c *lowerCtx) lowerExpr(expr ast.Expr) (string, string, bool, error) {
 				return c.lowerSidecarBuiltinCall(sidecar, args, argTypes)
 			}
 		}
-		if builtin && callee == "BoardSnapshot" {
+		if isBuiltin && callee == "BoardSnapshot" {
 			if len(argTypes) != 1 {
 				return "", "", false, fmt.Errorf("BoardSnapshot expects 1 argument")
 			}
@@ -912,7 +918,7 @@ func (c *lowerCtx) lowerExpr(expr ast.Expr) (string, string, bool, error) {
 			}
 			ret = snapshotType
 		}
-		if builtin && callee == "Len" && len(argTypes) == 1 {
+		if isBuiltin && callee == "Len" && len(argTypes) == 1 {
 			if table, _, ok := c.lookupRecordTable(argTypes[0]); ok {
 				tmp := c.temp("Int")
 				c.blocks[c.cur].Statements = append(c.blocks[c.cur].Statements, MIRAssign{Target: tmp, Value: MIRLength{Value: MIRFieldAccess{Target: lowerMIRValue(args[0], ""), Field: table.Fields[0].Name}}})
@@ -924,11 +930,11 @@ func (c *lowerCtx) lowerExpr(expr ast.Expr) (string, string, bool, error) {
 			localType = fallibleType(ret)
 		}
 		if !fallible && localType == "Void" {
-			c.blocks[c.cur].Statements = append(c.blocks[c.cur].Statements, MIRCall{Target: "_", Callee: callee, Args: lowerMIRValues(args, nil), ArgTypes: argTypes, Builtin: builtin, RetType: ret})
+			c.blocks[c.cur].Statements = append(c.blocks[c.cur].Statements, MIRCall{Target: "_", Callee: callee, Args: lowerMIRValues(args, nil), ArgTypes: argTypes, Builtin: isBuiltin, RetType: ret})
 			return "", ret, false, nil
 		}
 		tmp := c.temp(localType)
-		c.blocks[c.cur].Statements = append(c.blocks[c.cur].Statements, MIRCall{Target: tmp, Callee: callee, Args: lowerMIRValues(args, nil), ArgTypes: argTypes, Builtin: builtin, RetType: ret})
+		c.blocks[c.cur].Statements = append(c.blocks[c.cur].Statements, MIRCall{Target: tmp, Callee: callee, Args: lowerMIRValues(args, nil), ArgTypes: argTypes, Builtin: isBuiltin, RetType: ret})
 		return tmp, ret, fallible, nil
 	case ast.RepeatExpr:
 		return "", "", false, fmt.Errorf("internal error: `...` reached the compiled lowering outside an array literal")
@@ -2585,6 +2591,9 @@ func (c *lowerCtx) resolveCall(callee ast.Expr) (string, string, bool, bool, err
 		if x.Name == "Print" {
 			return "Print", "Int", true, false, nil
 		}
+		if x.Name == builtin.PrintPart {
+			return builtin.PrintPart, "String", true, false, nil
+		}
 		if x.Name == "ToString" {
 			return "ToString", "String", true, false, nil
 		}
@@ -2676,6 +2685,8 @@ func (c *lowerCtx) resolveCall(callee ast.Expr) (string, string, bool, bool, err
 				return random.Name(), random.ResultType(), true, random.Fallible, nil
 			}
 			switch builtinName {
+			case "Print.Line", "Print.CsvRow":
+				return builtinName, "Int", true, false, nil
 			case "Query.First":
 				return builtinName, "", true, true, nil
 			case "Query.Any":
@@ -2801,8 +2812,6 @@ func (c *lowerCtx) resolveCompiledBuiltinByName(normalized string) (string, stri
 	}
 }
 
-// lookupSidecarBuiltin exists because the call lowering has a local named
-// builtin.
 func lookupSidecarBuiltin(name string) (builtin.SidecarBuiltin, bool) {
 	return builtin.LookupSidecar(name)
 }
@@ -3121,7 +3130,7 @@ func typeRefStringForPackage(currentPkg string, t ast.TypeRef) string {
 		base = "Void"
 	}
 	if t.HasUnit {
-		base = fmt.Sprintf("%s<%s>", base, t.Dimension.String())
+		base = dimensionedScalarType(base, t.Dimension)
 	}
 	if t.IsArray || t.ArrayDepth > 0 {
 		depth := t.ArrayDepth
@@ -3187,6 +3196,29 @@ func isNumericTypeString(t string) bool {
 	return isIntScalarTypeString(t) || isFloatScalarTypeString(t)
 }
 
+func scalarUnit(t string) string {
+	if !isNumericTypeString(t) {
+		return ""
+	}
+	_, unit, _ := strings.Cut(t, "<")
+	return strings.TrimSuffix(unit, ">")
+}
+
+func scalarDimension(t string) dimension.Dimension {
+	dim, ok := dimension.Parse(scalarUnit(t))
+	if !ok {
+		panic(fmt.Sprintf("noncanonical dimension in scalar type %q", t))
+	}
+	return dim
+}
+
+func dimensionedScalarType(base string, dim dimension.Dimension) string {
+	if dim.IsDimensionless() {
+		return base
+	}
+	return base + "<" + dim.String() + ">"
+}
+
 // arrayArrayResultTypeString gives the type of an element-wise operation on
 // two arrays of equal nesting depth whose innermost elements are numeric.
 func arrayArrayResultTypeString(operator string, left string, right string) (string, bool) {
@@ -3217,19 +3249,21 @@ func isComparisonOperatorString(operator string) bool {
 }
 
 func scalarBinaryResultTypeString(operator string, leftType string, rightType string) string {
-	switch operator {
-	case "+", "-", "*", "/":
-		if isFloatScalarTypeString(leftType) || isFloatScalarTypeString(rightType) {
-			if strings.HasPrefix(leftType, "Float<") && strings.HasSuffix(leftType, ">") {
-				return leftType
-			}
-			if strings.HasPrefix(rightType, "Float<") && strings.HasSuffix(rightType, ">") {
-				return rightType
-			}
-			return "Float"
-		}
+	if !isNumericTypeString(leftType) || !isNumericTypeString(rightType) {
+		return leftType
 	}
-	return leftType
+	dim := scalarDimension(leftType)
+	switch operator {
+	case "*":
+		dim = dim.Multiply(scalarDimension(rightType))
+	case "/":
+		dim = dim.Divide(scalarDimension(rightType))
+	}
+	base := "Int"
+	if isFloatScalarTypeString(leftType) || isFloatScalarTypeString(rightType) || (operator == "/" && !dim.IsDimensionless()) {
+		base = "Float"
+	}
+	return dimensionedScalarType(base, dim)
 }
 
 func isComplexScalarTypeString(t string) bool {
@@ -3416,6 +3450,9 @@ func compiledBuiltinReturnType(name string, argTypes []string) (string, error) {
 			}
 		}
 		if isIntScalarTypeString(argTypes[0]) || isFloatScalarTypeString(argTypes[0]) {
+			if name == "Sqrt" {
+				return dimensionedScalarType("Float", scalarDimension(argTypes[0]).Sqrt()), nil
+			}
 			return "Float", nil
 		}
 		return "", fmt.Errorf("compiled mode does not yet support builtin %s for type %s", name, argTypes[0])

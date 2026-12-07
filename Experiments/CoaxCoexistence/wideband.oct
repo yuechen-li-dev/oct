@@ -62,17 +62,23 @@ fn RunX440(original: Totals, contention: ContentionCase[], clear: Traffic, conti
     let requiredWidth = MHz * Target / PayloadRateForWidth(MHz, 8.0)
     let requiredEdge = edge + GuardToPlant + 2.0 * requiredWidth + GuardBetweenLanes
     Print("X440 pair / CG_1600 / 1000 MS/s per IQ stream / 4 GS/s converter / 100 GbE full duplex")
-    Print("IQ transport Gbps per direction: " + FormatFloat(X440IqWireRate / (1000.0 * MHz), 3))
-    Print("Shared 1218 MHz profile upper-bound FDD bands (MHz): " + WidebandEdges(shared))
-    Print("Isolated-coax control FDD bands (MHz): " + WidebandEdges(bench))
-    Print("Required MHz per direction at modeled 256-QAM efficiency: " + FormatFloat(requiredWidth / MHz, 3))
-    Print("Required cable upper edge in the 1218 MHz FDD geometry, MHz: " + FormatFloat(requiredEdge / MHz, 3))
-    Print("Shared maximum symmetric MHz and ideal SNR dB at 2.5 Gbps each way: "
-        + FormatFloat(shared.Width / MHz, 3) + " / " + FormatFloat(RequiredSnrDb(Target, shared.Width), 3))
-    Print("Shared maximum width, 4096-QAM payload Mbps per direction: "
-        + FormatFloat(PayloadRateForWidth(shared.Width, 12.0) / MHz, 3))
-    Print("Isolated control, 64-QAM payload Mbps per direction: "
-        + FormatFloat(PayloadRateForWidth(bench.Width, 6.0) / MHz, 3))
+    Print.Line(["IQ transport Gbps per direction: ", FormatFloat(X440IqWireRate / (1000.0 * MHz), 3)])
+    Print.Line(["Shared 1218 MHz profile upper-bound FDD bands (MHz): ", WidebandEdges(shared)])
+    Print.Line(["Isolated-coax control FDD bands (MHz): ", WidebandEdges(bench)])
+    Print.Line(["Required MHz per direction at modeled 256-QAM efficiency: ", FormatFloat(requiredWidth / MHz, 3)])
+    Print.Line(["Required cable upper edge in the 1218 MHz FDD geometry, MHz: ", FormatFloat(requiredEdge / MHz, 3)])
+    Print.Line([
+        "Shared maximum symmetric MHz and ideal SNR dB at 2.5 Gbps each way: ",
+        FormatFloat(shared.Width / MHz, 3), " / ", FormatFloat(RequiredSnrDb(Target, shared.Width), 3)
+    ])
+    Print.Line([
+        "Shared maximum width, 4096-QAM payload Mbps per direction: ",
+        FormatFloat(PayloadRateForWidth(shared.Width, 12.0) / MHz, 3)
+    ])
+    Print.Line([
+        "Isolated control, 64-QAM payload Mbps per direction: ",
+        FormatFloat(PayloadRateForWidth(bench.Width, 6.0) / MHz, 3)
+    ])
     PrintCaseHeader()
     PrintCase("1218 MHz original 24 MHz bands", original, PayloadRate(8.0))
     PrintWidebandCase("1218 MHz widest symmetric FDD", shared, clear, continuous)
